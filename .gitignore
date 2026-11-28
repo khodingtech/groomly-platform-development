@@ -7,10 +7,18 @@ __v0_jsx-dev-runtime.ts
 .v0-trash/
 .vercel/
 
-# Environment variables
-.env*.local
+# Environment variables: keep only the safe template tracked
+.env*
+!.env.example
 
-# Common ignores
+# Build output and dependencies
 node_modules
 .next/
+out/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+# Common ignores
 .DS_Store

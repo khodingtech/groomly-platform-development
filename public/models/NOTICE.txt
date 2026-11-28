@@ -1,0 +1,5 @@
+MediaPipe Tasks Vision and the bundled Face Landmarker model are distributed under the Apache License 2.0. The full license is in LICENSE beside this file.
+
+Official model source: https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task
+
+This application uses the model only for local face landmark detection. Beard, moustache, cheek and forehead appearance values are experimental Canvas image heuristics and are not outputs of a trained hair-segmentation model.
