@@ -4,7 +4,7 @@ import { ServiceWorkerRegistration } from '@/components/groomly/service-worker-r
 
 export const metadata: Metadata = {
   title: { default: 'Groomly — Your growth. Your routine. Your confidence.', template: '%s | Groomly' },
-  description: 'A private, browser-first grooming journal for facial hair and hair care. Local scan analysis, personal progress history, and no account required.',
+  description: 'A private, browser-first grooming journal with visual hair and beard care guides, personal routines, progress tracking and local scan analysis.',
   applicationName: 'Groomly',
   manifest: '/manifest.webmanifest',
   appleWebApp: { capable: true, title: 'Groomly', statusBarStyle: 'default' },
