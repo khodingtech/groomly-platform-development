@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react'
 import Image from 'next/image'
-import { Activity, ArrowRight, BookOpen, Camera, ChevronDown, Clock3, Droplets, Leaf, LockKeyhole, Pause, Play, Plus, RotateCcw, ShieldCheck, Sparkles, Trash2 } from 'lucide-react'
+import { Activity, ArrowRight, BookOpen, Camera, ChevronDown, Clock3, Leaf, LockKeyhole, Pause, Play, Plus, RotateCcw, Sparkles, Trash2 } from 'lucide-react'
 import { getGrowthData, saveGrowthData } from '@/lib/local/database'
+import { ProductCatalogue } from '@/components/groomly/product-catalogue'
 
 type Focus = 'hair' | 'beard'
 type PlanStatus = 'active' | 'paused' | 'complete'
@@ -290,10 +291,7 @@ export function GrowthAcademy() {
     <section id="panel-guide" role="tabpanel" aria-labelledby="tab-guide" hidden={section !== 'guide'}><TechniqueGuide focus={focus} /></section>
 
     <section id="panel-products" role="tabpanel" aria-labelledby="tab-products" hidden={section !== 'products'} className="flex flex-col gap-5">
-      <div><p className="eyebrow">Clicks · Dis-Chem · South Africa</p><h2 className="editorial-title mt-1 text-3xl">Thoughtful product picks.</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Recommendations should support your chosen routine—not promise new growth. We only show products with verified photographs, prices and direct product links.</p></div>
-      <div className="surface flex flex-col items-center px-5 py-10 text-center"><span className="grid size-12 place-items-center rounded-full bg-secondary text-primary"><ShieldCheck size={22} /></span><h3 className="mt-4 text-sm font-semibold">No verified products to recommend yet</h3><p className="mt-2 max-w-md text-xs leading-5 text-muted-foreground">The catalogue has no verified Clicks or Dis-Chem listings. We won’t invent product images, prices or purchase links. Check back when an administrator-managed, verified catalogue is connected.</p><p className="mt-3 text-[10px] text-muted-foreground">{focus === 'hair' ? 'Your selected focus: hair care.' : 'Your selected focus: beard care.'} Stop using any product that causes irritation.</p></div>
-      <div className="grid gap-3 sm:grid-cols-2">{(focus === 'hair' ? ['Shampoo suited to your scalp', 'Conditioner for your hair lengths'] : ['Gentle beard wash', 'Beard conditioner or oil', 'Beard comb or brush']).map((category) => <div key={category} className="surface flex items-start gap-3 p-4"><span className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary text-primary"><Droplets size={16} /></span><div><p className="text-xs font-semibold">{category}</p><p className="mt-1 text-[11px] leading-5 text-muted-foreground">A category to consider, not a specific product endorsement. Check ingredients and product directions for your needs.</p></div></div>)}</div>
-      <p className="text-[10px] leading-4 text-muted-foreground">Prices require a verification date. Outdated or unverified listings are not displayed. Hair loss that is sudden, persistent or patchy should be assessed by a professional.</p>
+      <ProductCatalogue focus={focus} />
     </section>
 
     <section id="panel-progress" role="tabpanel" aria-labelledby="tab-progress" hidden={section !== 'progress'} className="flex flex-col gap-5">
