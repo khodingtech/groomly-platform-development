@@ -24,10 +24,11 @@ self.addEventListener('message', async (event) => {
     }
     self.postMessage({ type: 'result', landmarks: landmarks.map(({ x, y }) => ({ x, y })) })
   } catch (error) {
-    self.postMessage({
-      type: 'error',
-      message: error instanceof Error ? error.message : 'The bundled face model could not run.',
-    })
+    const detail = error instanceof Error ? error.message : 'The bundled face model could not run.'
+    const message = /fetch|network|load.*model/i.test(detail)
+      ? 'The local scan model could not be downloaded. Connect once to load the bundled model, then future scans can work offline.'
+      : detail
+    self.postMessage({ type: 'error', message })
   } finally {
     bitmap.close()
     landmarker?.close()

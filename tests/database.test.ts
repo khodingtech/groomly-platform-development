@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it } from 'vitest'
-import { clearLocalData, deleteScan, getScans, saveScan, type ScanRecord } from '@/lib/local/database'
+import { clearLocalData, deleteScan, exportScans, getGroomingFocus, getScans, saveScan, setGroomingFocus, type ScanRecord } from '@/lib/local/database'
 
 const scan = (id: string, createdAt: string): ScanRecord => ({
   id,
@@ -14,6 +14,7 @@ const scan = (id: string, createdAt: string): ScanRecord => ({
   landmarkCount: 478,
   faceRatio: 0.75,
   beardCoverage: 25,
+  beardPatchiness: 12,
   cheekCoverage: 18,
   moustacheContrast: 11,
   foreheadExposure: 24,
@@ -42,5 +43,21 @@ describe('local scan history', () => {
     await deleteScan('remove')
 
     await expect(getScans()).resolves.toEqual([scan('keep', '2026-02-01T10:00:00.000Z')])
+  })
+
+  it('persists the grooming focus and clears it with local data', async () => {
+    await expect(getGroomingFocus()).resolves.toBe('general')
+    await setGroomingFocus('beard')
+    await expect(getGroomingFocus()).resolves.toBe('beard')
+    await clearLocalData()
+    await expect(getGroomingFocus()).resolves.toBe('general')
+  })
+
+  it('exports the local grooming preference with scan data', async () => {
+    await setGroomingFocus('moustache')
+    const archive = JSON.parse(await (await exportScans()).text())
+    expect(archive.preferences.groomingFocus).toBe('moustache')
+    expect(archive.preferences.theme).toBe('light')
+    expect(archive.scans).toEqual([])
   })
 })

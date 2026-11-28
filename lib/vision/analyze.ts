@@ -1,4 +1,4 @@
-import type { ScanRecord } from '@/lib/local/database'
+import type { GroomingFocus, ScanRecord } from '@/lib/local/database'
 
 type Landmark = { x: number; y: number; z?: number }
 type LandmarkSet = Landmark[]
@@ -13,7 +13,14 @@ function detectLandmarks(bitmap: ImageBitmap, onProgress?: AnalysisProgress) {
       return
     }
 
-    const worker = new Worker('/models/mediapipe/landmark-worker.js', { type: 'module' })
+    let worker: Worker
+    try {
+      worker = new Worker('/models/mediapipe/landmark-worker.js', { type: 'module' })
+    } catch {
+      bitmap.close()
+      reject(new Error('The local vision worker could not start. Reload the app and try again.'))
+      return
+    }
     const timeout = window.setTimeout(() => {
       worker.terminate()
       reject(new Error('On-device analysis took too long on this device. Try a smaller or brighter image.'))
@@ -109,7 +116,7 @@ function meanLuminance(data: Uint8ClampedArray) {
   return count ? total / count : 0
 }
 
-export async function analyzeImage(source: CanvasImageSource, onProgress?: AnalysisProgress): Promise<AnalysisResult> {
+export async function analyzeImage(source: CanvasImageSource, onProgress?: AnalysisProgress, focus: GroomingFocus = 'general'): Promise<AnalysisResult> {
   const canvas = document.createElement('canvas')
   const sourceWidth = source instanceof HTMLVideoElement ? source.videoWidth : source instanceof HTMLImageElement ? source.naturalWidth : (source as HTMLCanvasElement).width
   const sourceHeight = source instanceof HTMLVideoElement ? source.videoHeight : source instanceof HTMLImageElement ? source.naturalHeight : (source as HTMLCanvasElement).height
@@ -163,8 +170,15 @@ export async function analyzeImage(source: CanvasImageSource, onProgress?: Analy
   const moustacheContrast = regionDarkness(image.data, canvas.width, canvas.height, moustachePolygon, skinReference)
   const leftCheekIndices = [234, 132, 61, 172]
   const rightCheekIndices = [454, 323, 291, 397]
+  const chinIndices = [149, 176, 152, 377, 378, 400]
   const regionPolygon = (indices: number[]) => indices.map((index) => [point(landmarks, index).x, point(landmarks, index).y] as [number, number])
-  const cheekCoverage = clampPercent((regionDarkness(image.data, canvas.width, canvas.height, regionPolygon(leftCheekIndices), skinReference) + regionDarkness(image.data, canvas.width, canvas.height, regionPolygon(rightCheekIndices), skinReference)) / 2)
+  const leftCheekCoverage = regionDarkness(image.data, canvas.width, canvas.height, regionPolygon(leftCheekIndices), skinReference)
+  const rightCheekCoverage = regionDarkness(image.data, canvas.width, canvas.height, regionPolygon(rightCheekIndices), skinReference)
+  const chinCoverage = regionDarkness(image.data, canvas.width, canvas.height, regionPolygon(chinIndices), skinReference)
+  const cheekCoverage = clampPercent((leftCheekCoverage + rightCheekCoverage) / 2)
+  const regionalCoverage = [leftCheekCoverage, rightCheekCoverage, chinCoverage]
+  const regionalMean = regionalCoverage.reduce((total, value) => total + value, 0) / regionalCoverage.length
+  const beardPatchiness = clampPercent(Math.sqrt(regionalCoverage.reduce((total, value) => total + (value - regionalMean) ** 2, 0) / regionalCoverage.length))
   const foreheadIndices = [10, 109, 67, 103, 54, 21, 284, 332, 297, 338]
   const leftForeheadIndices = [10, 109, 67, 103, 54, 21]
   const rightForeheadIndices = [10, 338, 297, 332, 284, 251]
@@ -173,11 +187,18 @@ export async function analyzeImage(source: CanvasImageSource, onProgress?: Analy
   const hairlineSymmetry = clampPercent(100 - Math.abs(leftForeheadContrast - rightForeheadContrast))
   const hairlineContrast = clampPercent((leftForeheadContrast + rightForeheadContrast) / 2)
   const foreheadExposure = clampPercent(distance(point(landmarks, 10), point(landmarks, 9)) / Math.max(faceLength, 0.001) * 500)
-  const recommendations = beardCoverage < 28
-    ? ['Photograph the same angle and lighting over time for a more useful visual comparison.', 'Use a gentle cleanser and moisturiser that suit your skin; this scan cannot assess skin health.']
+  const focusRecommendation: Record<GroomingFocus, string> = {
+    beard: 'Beard focus: compare beard-region estimates only across photos with similar lighting, angle and grooming length.',
+    moustache: 'Moustache focus: use the upper-lip contrast as a visual proxy; it does not identify individual hairs.',
+    forehead: 'Forehead focus: this upper-forehead proxy is not a measured hairline or scalp exposure.',
+    general: 'General focus: use consistent photos to compare visible appearance, not biological growth.',
+  }
+  const coverageRecommendation = beardCoverage < 28
+    ? 'Try the same angle and lighting over time for a more useful visual comparison.'
     : beardCoverage < 58
-      ? ['If you want to track visible fullness, repeat scans with the same angle and lighting.', 'Keep grooming comfortable and consistent; the coverage estimate is an image heuristic, not a growth forecast.']
-      : ['Keep a consistent photo routine to compare appearance over time.', 'Choose grooming tools and products based on comfort and personal preference.']
+      ? 'Keep grooming comfortable and consistent; the coverage estimate is an image heuristic, not a growth forecast.'
+      : 'Choose grooming tools and products based on comfort and personal preference.'
+  const recommendations = [focusRecommendation[focus], coverageRecommendation]
 
   return {
     imageDataUrl: canvas.toDataURL('image/webp', 0.76),
@@ -187,7 +208,7 @@ export async function analyzeImage(source: CanvasImageSource, onProgress?: Analy
     regions: {
       face: [10, 338, 297, 332, 284, 251, 389, 356, 454, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 234, 93, 132, 58],
       jawline: [234, 172, 136, 150, 149, 176, 152, 377, 378, 397, 454],
-      chin: [149, 176, 152, 377, 378, 400],
+      chin: chinIndices,
       beard: beardIndices,
       moustache: moustacheIndices,
       leftCheek: leftCheekIndices,
@@ -198,6 +219,7 @@ export async function analyzeImage(source: CanvasImageSource, onProgress?: Analy
     landmarkCount: landmarks.length,
     faceRatio: Number(ratio.toFixed(3)),
     beardCoverage,
+    beardPatchiness,
     cheekCoverage,
     moustacheContrast,
     foreheadExposure,

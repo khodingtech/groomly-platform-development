@@ -2,15 +2,16 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import NextImage from 'next/image'
 import { ArrowLeft, ArrowRight, Camera, ImagePlus, LoaderCircle, ScanFace, RotateCcw, ShieldCheck, Sparkles, TriangleAlert } from 'lucide-react'
 import { analyzeImage } from '@/lib/vision/analyze'
-import { saveScan, type ScanRecord } from '@/lib/local/database'
+import { getGroomingFocus, saveScan, type GroomingFocus, type ScanRecord } from '@/lib/local/database'
 
 function LandmarkPhoto({ scan, compact = false }: { scan: ScanRecord; compact?: boolean }) {
   const points = scan.landmarks
   const polygon = (name: string) => (scan.regions[name] ?? []).map((index) => points[index]).filter(Boolean).map(([x, y]) => `${x},${y}`).join(' ')
   return <div className={`relative overflow-hidden rounded-2xl bg-muted ${compact ? 'max-w-[280px]' : ''}`} style={{ aspectRatio: `${scan.imageWidth} / ${scan.imageHeight}` }}>
-    <img src={scan.imageDataUrl} alt="Your locally processed scan with facial landmark map" className="absolute inset-0 size-full object-fill" />
+    <NextImage src={scan.imageDataUrl} alt="Your locally processed scan with facial landmark map" width={scan.imageWidth} height={scan.imageHeight} unoptimized className="absolute inset-0 size-full object-fill" />
     <svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 size-full">
       <polygon points={polygon('face')} fill="none" stroke="#b5d5c0" strokeWidth=".004" vectorEffect="non-scaling-stroke" />
       <polygon points={polygon('jawline')} fill="none" stroke="#d7eadc" strokeWidth=".003" vectorEffect="non-scaling-stroke" />
@@ -47,6 +48,16 @@ export function ScanFlow() {
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(true)
   const [scan, setScan] = useState<ScanRecord | null>(null)
+  const resultHeadingRef = useRef<HTMLHeadingElement>(null)
+
+  useEffect(() => {
+    if (step !== 'results') return
+    const frame = window.requestAnimationFrame(() => {
+      window.scrollTo(0, 0)
+      resultHeadingRef.current?.focus({ preventScroll: true })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [step])
 
   useEffect(() => {
     if (!cameraActive) return
@@ -121,7 +132,13 @@ export function ScanFlow() {
     setMessage('Preparing on-device image analysis…')
     let result
     try {
-      result = await analyzeImage(source, setMessage)
+      let focus: GroomingFocus = 'general'
+      try {
+        focus = await getGroomingFocus()
+      } catch {
+        focus = 'general'
+      }
+      result = await analyzeImage(source, setMessage, focus)
     } catch (cause) {
       setStep('capture')
       setError(cause instanceof Error ? cause.message : 'The scan could not be completed. Try a clearer, front-facing photo.')
@@ -165,6 +182,7 @@ export function ScanFlow() {
     setError('')
     const imageUrl = URL.createObjectURL(file)
     const image = new Image()
+    image.crossOrigin = 'anonymous'
     image.onload = async () => {
       try {
         if (image.naturalWidth * image.naturalHeight > 40_000_000) {
@@ -183,13 +201,13 @@ export function ScanFlow() {
   if (step === 'processing') return <section aria-live="polite" className="mx-auto flex min-h-[65vh] max-w-xl flex-col items-center justify-center text-center"><div className="grid size-16 place-items-center rounded-full bg-secondary text-primary"><LoaderCircle size={25} className="animate-spin" /></div><p className="eyebrow mt-6">On-device analysis</p><h1 className="editorial-title mt-3 text-4xl">A moment of focus.</h1><p className="mt-3 max-w-sm text-sm leading-6 text-muted-foreground">{message}</p><p className="mt-8 text-xs text-muted-foreground">Your image is processed in this browser. Nothing is uploaded.</p></section>
 
   if (step === 'results' && scan) return <section className="mx-auto max-w-5xl">
-    <div className="mb-7 flex flex-wrap items-start justify-between gap-4"><div><p className="eyebrow">Scan complete · {new Date(scan.createdAt).toLocaleString()}</p><h1 className="editorial-title mt-2 text-4xl tracking-tight md:text-5xl">Your visual notes.</h1><p className="mt-2 max-w-lg text-sm leading-6 text-muted-foreground">A snapshot of visible patterns, not a diagnosis or growth measurement.</p></div><Link href="/dashboard/progress" className="button-secondary">View history <ArrowRight size={15} /></Link></div>
+    <div className="mb-7 flex flex-wrap items-start justify-between gap-4"><div><p className="eyebrow">Scan complete · {new Date(scan.createdAt).toLocaleString()}</p><h1 ref={resultHeadingRef} tabIndex={-1} className="editorial-title mt-2 text-4xl tracking-tight outline-none md:text-5xl">Your visual notes.</h1><p className="mt-2 max-w-lg text-sm leading-6 text-muted-foreground">A snapshot of visible patterns, not a diagnosis or growth measurement.</p></div><Link href="/dashboard/progress" className="button-secondary">View history <ArrowRight size={15} /></Link></div>
     {!saved && <div role="status" className="mb-5 rounded-xl border border-[#d4a766]/40 bg-[#d4a766]/10 p-3 text-sm">This result is visible now but browser storage did not save it. Check this browser’s storage settings.</div>}
     <div className="grid gap-5 lg:grid-cols-[.92fr_1.08fr]">
       <div className="surface p-3 sm:p-4"><LandmarkPhoto scan={scan} /><div className="flex flex-wrap gap-3 px-1 pb-1 pt-4 text-[10px] text-muted-foreground"><span className="inline-flex items-center gap-1.5"><i className="size-2 rounded-full bg-[#b5d5c0]" /> Face outline</span><span className="inline-flex items-center gap-1.5"><i className="size-2 rounded-full bg-[#d7eadc]" /> Lower-face region</span><span className="inline-flex items-center gap-1.5"><i className="size-2 rounded-full bg-[#e7c998]" /> Upper lip</span><span className="inline-flex items-center gap-1.5"><i className="size-2 rounded-full bg-[#d6b18a]" /> Forehead proxy</span></div></div>
       <div className="flex flex-col gap-4">
         <div className="surface p-5"><p className="eyebrow">Landmark-based estimate</p><div className="mt-2 flex items-end justify-between gap-2"><h2 className="editorial-title text-3xl">{scan.faceShape} face</h2><span className="rounded-full bg-secondary px-3 py-1 text-[10px] text-muted-foreground">{scan.landmarkCount} landmarks</span></div><p className="mt-2 text-xs leading-5 text-muted-foreground">Shape is estimated from visible face width and length ratios. Pose and camera angle can affect it.</p></div>
-        <div className="grid gap-3 sm:grid-cols-2"><Metric label="Lower-face hair appearance" value={scan.beardCoverage} description="Darkness and texture estimate in the mapped beard region. Not trained segmentation." /><Metric label="Cheek-region appearance" value={scan.cheekCoverage} description="Independent texture estimate inside mapped cheek areas." /><Metric label="Upper-lip contrast" value={scan.moustacheContrast} description="Relative dark-pixel contrast in the moustache region." /><Metric label="Upper forehead contrast proxy" value={scan.hairlineContrast} description="Local dark-texture heuristic in the mapped forehead region; not a scalp measurement." /><Metric label="Forehead height proxy" value={scan.foreheadExposure} description="A face-landmark ratio only; it does not locate a hairline." /><Metric label="Hairline contrast symmetry proxy" value={scan.hairlineSymmetry} description="Left/right texture similarity near the forehead. Not a verified hairline measurement." /></div>
+        <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2"><Metric label="Lower-face hair appearance" value={scan.beardCoverage} description="Darkness and texture estimate in the mapped beard region. Not trained segmentation." /><Metric label="Cheek-region appearance" value={scan.cheekCoverage} description="Independent texture estimate inside mapped cheek areas." /><Metric label="Patchiness proxy" value={scan.beardPatchiness} description="Variation among cheek and chin texture samples. Shadows can look like gaps; not segmentation." /><Metric label="Upper-lip contrast" value={scan.moustacheContrast} description="Relative dark-pixel contrast in the moustache region." /><Metric label="Upper forehead contrast proxy" value={scan.hairlineContrast} description="Local dark-texture heuristic in the mapped forehead region; not a scalp measurement." /><Metric label="Forehead height proxy" value={scan.foreheadExposure} description="A face-landmark ratio only; it does not locate a hairline." /><Metric label="Hairline contrast symmetry proxy" value={scan.hairlineSymmetry} description="Left/right texture similarity near the forehead. Not a verified hairline measurement." /></div>
         <div className="rounded-2xl border border-border bg-secondary/60 p-4"><div className="flex items-start gap-2.5"><Sparkles size={16} className="mt-0.5 shrink-0 text-[#658073]" /><div><p className="text-xs font-semibold">Gentle care prompts</p><ul className="mt-2 flex flex-col gap-1.5">{scan.recommendations.map((item) => <li key={item} className="text-xs leading-5 text-muted-foreground">{item}</li>)}</ul><p className="mt-2 text-[10px] leading-4 text-muted-foreground">General grooming education only. No diagnosis, medication advice or growth guarantee.</p></div></div></div>
       </div>
     </div>
@@ -214,7 +232,7 @@ export function ScanFlow() {
         {cameraActive && <button type="button" onClick={stopCamera} className="button-secondary w-full">Turn camera off</button>}
         <div className="relative flex items-center gap-3 text-[10px] text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">OR</div>
         <input ref={uploadRef} type="file" accept="image/jpeg,image/png,image/webp,image/*" capture="user" className="sr-only" onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; void readUpload(file) }} aria-label="Choose a photo to scan" />
-        <button type="button" onClick={() => { stopCamera(); uploadRef.current?.click() }} disabled={!consent || step === 'processing'} className="button-secondary w-full disabled:opacity-45"><ImagePlus size={16} /> Choose a photo</button>
+        <button type="button" onClick={() => { stopCamera(); uploadRef.current?.click() }} disabled={!consent} className="button-secondary w-full disabled:opacity-45"><ImagePlus size={16} /> Choose a photo</button>
         <p className="text-center text-[10px] leading-4 text-muted-foreground">JPEG, PNG or WebP · up to 20 MB. A front-facing photo works best.</p>
       </div>
     </div>

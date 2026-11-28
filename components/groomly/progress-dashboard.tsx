@@ -2,13 +2,14 @@
 
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
+import Image from 'next/image'
 import useSWR, { useSWRConfig } from 'swr'
 import { ArrowDownToLine, ArrowRight, CalendarDays, ChevronDown, ImagePlus, ScanFace, ShieldAlert, Trash2 } from 'lucide-react'
 import { clearLocalData, deleteScan, exportScans, getScans, type ScanRecord } from '@/lib/local/database'
 
 function LandmarkPhoto({ scan }: { scan: ScanRecord }) {
   const polygon = (name: string) => (scan.regions[name] ?? []).map((index) => scan.landmarks[index]).filter(Boolean).map(([x, y]) => `${x},${y}`).join(' ')
-  return <div className="relative overflow-hidden rounded-xl bg-muted" style={{ aspectRatio: `${scan.imageWidth} / ${scan.imageHeight}` }}><img src={scan.imageDataUrl} alt="Saved local grooming scan with mapped landmarks" className="absolute inset-0 size-full object-fill" /><svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 size-full"><polygon points={polygon('face')} fill="none" stroke="#b5d5c0" strokeWidth=".004" vectorEffect="non-scaling-stroke"/><polygon points={polygon('beard')} fill="#b5d5c0" fillOpacity=".12" stroke="#d7eadc" strokeWidth=".003" strokeDasharray=".012 .01" vectorEffect="non-scaling-stroke"/>{scan.landmarks.map(([x, y], i) => <circle key={i} cx={x} cy={y} r=".0017" fill="#d7eadc" />)}</svg></div>
+  return <div className="relative overflow-hidden rounded-xl bg-muted" style={{ aspectRatio: `${scan.imageWidth} / ${scan.imageHeight}` }}><Image src={scan.imageDataUrl} alt="Saved local grooming scan with mapped landmarks" width={scan.imageWidth} height={scan.imageHeight} unoptimized className="absolute inset-0 size-full object-fill" /><svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 size-full"><polygon points={polygon('face')} fill="none" stroke="#b5d5c0" strokeWidth=".004" vectorEffect="non-scaling-stroke"/><polygon points={polygon('beard')} fill="#b5d5c0" fillOpacity=".12" stroke="#d7eadc" strokeWidth=".003" strokeDasharray=".012 .01" vectorEffect="non-scaling-stroke"/>{scan.landmarks.map(([x, y], i) => <circle key={i} cx={x} cy={y} r=".0017" fill="#d7eadc" />)}</svg></div>
 }
 
 export function ProgressDashboard() {
@@ -52,8 +53,10 @@ export function ProgressDashboard() {
     if (!window.confirm('Delete all Groomly scans and local preferences from this browser? This cannot be undone.')) return
     await clearLocalData()
     await mutate([], { revalidate: false })
-    await mutateShared('groomly-theme', 'light', { revalidate: false })
-    document.documentElement.classList.remove('dark')
+    const theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+    await mutateShared('groomly-theme', theme, { revalidate: false })
+    await mutateShared('groomly-focus', 'general', { revalidate: false })
+    document.documentElement.classList.toggle('dark', theme === 'dark')
     setSelected('')
     setNotice('All local Groomly data has been deleted.')
   }
@@ -70,7 +73,7 @@ export function ProgressDashboard() {
       </div>
       <div className="surface flex flex-col p-4 sm:p-5"><div className="flex items-center justify-between"><div><p className="eyebrow">Local archive</p><p className="mt-1 text-xs text-muted-foreground">{scans.length} {scans.length === 1 ? 'saved scan' : 'saved scans'}</p></div><button type="button" onClick={exportData} disabled={!scans.length} className="button-secondary min-h-9 px-3 text-xs disabled:opacity-40"><ArrowDownToLine size={14} /> Export</button></div>
         {notice && <p role="status" className="mt-3 rounded-lg bg-secondary px-3 py-2 text-xs">{notice}</p>}
-        {scans.length > 0 && <div className="mt-4 max-h-[440px] overflow-auto pr-1">{filtered.length ? filtered.map((scan) => <div key={scan.id} className="flex items-center gap-3 border-t border-border py-3 first:border-0"><img src={scan.imageDataUrl} alt="" className="size-12 shrink-0 rounded-lg object-cover"/><div className="min-w-0 flex-1"><p className="truncate text-xs font-medium">{new Date(scan.createdAt).toLocaleString()}</p><p className="mt-1 text-[10px] text-muted-foreground">{scan.faceShape} face · {Math.round(scan.beardCoverage)}% appearance estimate</p></div><button type="button" onClick={() => void removeOne(scan.id)} aria-label={`Delete scan from ${new Date(scan.createdAt).toLocaleDateString()}`} className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"><Trash2 size={15} /></button></div>) : <p role="status" className="border-t border-border py-5 text-xs text-muted-foreground">No scans are saved for this month.</p>}</div>}
+        {scans.length > 0 && <div className="mt-4 max-h-[440px] overflow-auto pr-1">{filtered.length ? filtered.map((scan) => <div key={scan.id} className="flex items-center gap-3 border-t border-border py-3 first:border-0"><Image src={scan.imageDataUrl} alt="" width={48} height={48} unoptimized className="size-12 shrink-0 rounded-lg object-cover"/><div className="min-w-0 flex-1"><p className="truncate text-xs font-medium">{new Date(scan.createdAt).toLocaleString()}</p><p className="mt-1 text-[10px] text-muted-foreground">{scan.faceShape} face · {Math.round(scan.beardCoverage)}% appearance estimate</p></div><button type="button" onClick={() => void removeOne(scan.id)} aria-label={`Delete scan from ${new Date(scan.createdAt).toLocaleDateString()}`} className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"><Trash2 size={15} /></button></div>) : <p role="status" className="border-t border-border py-5 text-xs text-muted-foreground">No scans are saved for this month.</p>}</div>}
         <div className="mt-auto border-t border-border pt-4"><p className="flex items-start gap-2 text-[10px] leading-4 text-muted-foreground"><ShieldAlert size={14} className="mt-0.5 shrink-0"/> Data is stored only in this browser. It is not backed up and may be removed by browser settings.</p><button type="button" onClick={() => void removeAll()} className="mt-3 inline-flex min-h-9 items-center gap-1.5 text-xs text-[#a74b32] hover:underline"><Trash2 size={13} /> Delete all local data</button></div>
       </div>
     </div>

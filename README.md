@@ -6,9 +6,9 @@
 
 Groomly runs as a static Next.js export. It has no account, authentication, API route, database connection, analytics beacon, cloud backup or paid AI service. Scans, settings and recommendations are stored in IndexedDB on the current browser and device. They do not sync and are not recoverable if that browser's site data is cleared. The export action is user-initiated and creates a local JSON download.
 
-The first visit must download the static app and its local vision assets. Once the service worker has completed its cache install, returning visits can work offline, subject to browser storage limits and retention policies. The MediaPipe model and WebAssembly runtime are bundled in `public/models`; inference uses the browser CPU. No image or scan result is sent to an AI provider or other third party. Camera use is optional, requires an explicit user gesture and browser permission, and the camera stream is stopped after scanning or leaving the scanner.
+The first visit requires a connection to download the static app. The root-scoped service worker caches app pages and JS/CSS; the 3.6 MB landmark model and 14 MB WebAssembly binary are fetched lazily on the first analysis and then cached locally. After the app shell and model are cached, repeat visits and scans can work offline, subject to browser storage limits and eviction. Inference uses the browser CPU. No image or scan result is sent to an AI provider or other third party. Camera use is optional, requires an explicit user gesture and browser permission, and its stream is stopped before processing or when leaving the scanner.
 
-The face landmarker is a trained model and returns facial landmarks in a CPU Web Worker. Beard, moustache, cheek and upper-forehead metrics are experimental image-texture/darkness heuristics on a resized canvas inside landmark-mapped regions, **not** a trained hair-segmentation model. Face shape is a geometric estimate. The upper-forehead contrast/symmetry and forehead-height values are proxies, not verified hairline positions, follicle counts, scalp exposure measurements or proof of growth. These uncalibrated visual scores have low confidence. Results are not medical advice, diagnosis, treatment, or a growth prediction. Avoid using scans to make health decisions.
+The face landmarker is a trained model and returns facial landmarks in a CPU Web Worker. Beard, moustache, cheek and upper-forehead metrics—including a cheek/chin texture-variation patchiness proxy—are experimental image-texture/darkness heuristics on a resized canvas inside landmark-mapped regions, **not** a trained hair-segmentation model. Face shape is a geometric estimate. The upper-forehead contrast/symmetry and forehead-height values are proxies, not verified hairline positions, follicle counts, scalp exposure measurements or proof of growth. These uncalibrated visual scores have low confidence. Results are not medical advice, diagnosis, treatment, or a growth prediction. Avoid using scans to make health decisions.
 
 ## Screens
 
@@ -35,7 +35,7 @@ The scanner deliberately uses same-origin assets: `public/models/face_landmarker
 
 The Next.js build uses `output: 'export'` and `trailingSlash: true`. It creates a static site in `out/`; there are no serverless functions, secrets, database services, object storage or environment variables to provision. Connect the repository through the host's Git integration and use the normal build command `npm run build` with `out` as the static output directory, or deploy the generated static directory.
 
-**Commercial hosting note:** Vercel's Hobby plan is intended for personal, non-commercial use under its current terms. Do not use Hobby for a commercial Groomly launch; check current Vercel terms and use an eligible plan if hosting commercially there. Cloudflare Pages' free static hosting is a no-backend alternative that permits commercial sites under its applicable terms/limits. Free plans and terms can change; verify current limits before launch. Static hosting remains free only within those current plan rules. There is no card processing or paid service in this MVP.
+**Commercial hosting note:** Vercel Hobby is for personal, non-commercial use under its [current plan terms](https://vercel.com/docs/plans/hobby); do not use Hobby for a commercial Groomly launch. The same `out/` static build can be deployed to Cloudflare Pages Free, which permits commercial static sites within its [current limits](https://developers.cloudflare.com/pages/platform/limits/). Verify provider terms and quotas before launch. No paid plan, database, storage, AI API or card service is required by the MVP.
 
 ## Zero-cost audit (direct declared dependencies)
 
@@ -55,10 +55,12 @@ Every listed package is open-source and has no runtime API key, usage fee or sub
 | `tailwind-merge` | Existing class utility | MIT | R0; none | No |
 | `tw-animate-css` | Existing styling utility | MIT | R0; none | No |
 | `tailwindcss`, `@tailwindcss/postcss`, `postcss` | Styling/build | MIT | R0; none | No |
-| `typescript`, `@types/node`, `@types/react`, `@types/react-dom` | Type checking | Apache-2.0 / MIT | R0; none | No |
-| `vitest`, `fake-indexeddb` | Unit and local-storage integration tests | MIT | R0; none | No |
-| `@playwright/test` | E2E test foundation | Apache-2.0 | R0; none | No |
-| `eslint`, `eslint-config-next` | Static lint checks | MIT | R0; none | No |
+| `typescript` | Type checking | Apache-2.0 | R0; none | No |
+| `@types/node`, `@types/react`, `@types/react-dom` | Type definitions | MIT | R0; none | No |
+| `@playwright/test` | Browser test foundation | Apache-2.0 | R0; no hosted service | No |
+| `vitest` | Unit test runner | MIT | R0; none | No |
+| `fake-indexeddb` | IndexedDB integration test adapter | MIT | R0; none | No |
+| `eslint`, `eslint-config-next` | Linting | MIT | R0; none | No |
 
 **Mandatory cost totals for this MVP:** software R0.00; AI API R0.00; database R0.00; storage R0.00; infrastructure R0.00 when deployed to an eligible free static-hosting plan within its terms and limits. These are cost requirements for the current static MVP, not a promise of unlimited hosting or future commercial infrastructure.
 
@@ -70,8 +72,8 @@ The `@mediapipe/tasks-vision` package and bundled Face Landmarker model are Apac
 
 - Presentation and route shell: `app/`, `components/groomly/`
 - Local persistence: `lib/local/database.ts` (native IndexedDB; `scans` and `settings` object stores)
-- Computer vision: `lib/vision/analyze.ts` (lazy MediaPipe Face Landmarker plus transparent Canvas heuristics)
-- Offline cache: `public/sw.js` and `public/manifest.webmanifest`
+- Computer vision: `public/models/mediapipe/landmark-worker.js` runs lazy MediaPipe CPU inference; `lib/vision/analyze.ts` maps landmarks and computes transparent Canvas heuristics
+- Offline cache: root-scoped `public/sw.js` and `public/manifest.webmanifest`; large model/WASM assets cache on first analysis
 - Tests: `tests/` and `e2e/`
 
 There are no development seed records: a new browser starts with an honest empty state. The previous Supabase foundation is not referenced by this static application; no Supabase credential is needed by the app.

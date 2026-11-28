@@ -1,13 +1,13 @@
-const CACHE = 'groomly-shell-v3'
+const CACHE = 'groomly-shell-v5'
 const APP_ROUTES = ['/', '/dashboard/', '/dashboard/scan/', '/dashboard/progress/', '/about/', '/features/', '/privacy/', '/terms/']
 const LOCAL_FILES = [
   '/offline-assets.json',
   '/manifest.webmanifest',
   '/icon.svg',
   '/groomly-hero.png',
-  '/models/face_landmarker.task',
-  '/models/mediapipe/vision_wasm_internal.js',
-  '/models/mediapipe/vision_wasm_internal.wasm',
+  '/models/mediapipe/landmark-worker.js',
+  '/models/mediapipe/vision_bundle.mjs',
+  '/models/mediapipe/vision_wasm_module_internal.js',
   '/models/LICENSE',
   '/models/NOTICE.txt',
 ]
@@ -22,7 +22,9 @@ self.addEventListener('install', (event) => {
     if (!Array.isArray(assets) || assets.some((asset) => typeof asset !== 'string' || !asset.startsWith('/_next/static/'))) {
       throw new Error('Offline asset manifest contains an invalid path.')
     }
-    await cache.addAll(assets)
+    for (let index = 0; index < assets.length; index += 12) {
+      await cache.addAll(assets.slice(index, index + 12))
+    }
     await self.skipWaiting()
   })())
 })

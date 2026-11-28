@@ -21,12 +21,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     document.documentElement.classList.toggle('dark', theme === 'dark')
   }, [theme])
 
-  useEffect(() => {
-    if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(() => undefined)
-    }
-  }, [])
-
   async function toggleTheme() {
     const nextTheme = theme === 'dark' ? 'light' : 'dark'
     await setTheme(nextTheme)

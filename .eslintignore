@@ -1,8 +1,0 @@
-.next/
-out/
-coverage/
-playwright-report/
-test-results/
-node_modules/
-public/models/*.task
-public/models/mediapipe/*.wasm

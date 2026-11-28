@@ -1,3 +1,5 @@
+export type GroomingFocus = 'beard' | 'moustache' | 'forehead' | 'general'
+
 export interface ScanRecord {
   id: string
   createdAt: string
@@ -10,6 +12,7 @@ export interface ScanRecord {
   landmarkCount: number
   faceRatio: number
   beardCoverage: number
+  beardPatchiness: number
   cheekCoverage: number
   moustacheContrast: number
   foreheadExposure: number
@@ -66,10 +69,22 @@ export const deleteScan = (id: string) => withStore<undefined>(SCANS_STORE, 'rea
 
 export async function getTheme(): Promise<'light' | 'dark'> {
   const result = await withStore<{ key: string; value: string } | undefined>(SETTINGS_STORE, 'readonly', (store) => store.get('theme'))
-  return result?.value === 'dark' ? 'dark' : 'light'
+  if (result?.value === 'dark' || result?.value === 'light') return result.value
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
 
 export const setTheme = (value: 'light' | 'dark') => withStore<IDBValidKey>(SETTINGS_STORE, 'readwrite', (store) => store.put({ key: 'theme', value }))
+
+export async function getGroomingFocus(): Promise<GroomingFocus> {
+  const result = await withStore<{ key: string; value: unknown } | undefined>(SETTINGS_STORE, 'readonly', (store) => store.get('grooming-focus'))
+  const value = result?.value
+  return value === 'beard' || value === 'moustache' || value === 'forehead' ? value : 'general'
+}
+
+export async function setGroomingFocus(value: GroomingFocus): Promise<GroomingFocus> {
+  await withStore<IDBValidKey>(SETTINGS_STORE, 'readwrite', (store) => store.put({ key: 'grooming-focus', value }))
+  return value
+}
 
 export async function clearLocalData() {
   const database = await openDatabase()
@@ -83,6 +98,13 @@ export async function clearLocalData() {
 }
 
 export async function exportScans() {
-  const scans = await getScans()
-  return new Blob([JSON.stringify({ product: 'Groomly', version: '0.1.0', exportedAt: new Date().toISOString(), storage: 'This file contains locally stored scan images and heuristic results.', scans }, null, 2)], { type: 'application/json' })
+  const [scans, groomingFocus, theme] = await Promise.all([getScans(), getGroomingFocus(), getTheme()])
+  return new Blob([JSON.stringify({
+    product: 'Groomly',
+    version: '0.1.0',
+    exportedAt: new Date().toISOString(),
+    storage: 'This local file contains saved scan images, heuristic results and preferences. It is not uploaded.',
+    preferences: { groomingFocus, theme },
+    scans,
+  }, null, 2)], { type: 'application/json' })
 }
