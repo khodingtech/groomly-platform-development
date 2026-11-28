@@ -4,13 +4,14 @@ import { useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import useSWR from 'swr'
-import { ArrowUpRight, Clock3, ScanFace, Sun, Moon } from 'lucide-react'
+import { ArrowUpRight, BookOpen, Clock3, ScanFace, Sun, Moon } from 'lucide-react'
 import { getTheme, setTheme } from '@/lib/local/database'
 
 const navigation = [
   { href: '/dashboard', label: 'Start', icon: ScanFace },
   { href: '/dashboard/scan', label: 'Scan', icon: ScanFace },
   { href: '/dashboard/progress', label: 'Progress', icon: Clock3 },
+  { href: '/dashboard/growth', label: 'Growth Guide', icon: BookOpen },
 ]
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -49,7 +50,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
         <main className="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 sm:px-6 md:pt-8 lg:px-10 lg:pb-12">{children}</main>
       </div>
-      <nav aria-label="Mobile sections" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-border bg-card/95 px-2 pb-[max(.45rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur lg:hidden">
+      <nav aria-label="Mobile sections" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-border bg-card/95 px-2 pb-[max(.45rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur lg:hidden">
         {navigation.map(({ href, label, icon: Icon }) => {
           const active = href === '/dashboard' ? pathname === href : pathname.startsWith(href)
           return <Link key={href} href={href} aria-current={active ? 'page' : undefined} className={`focus-ring flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-xl text-[10px] ${active ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}><Icon size={19} strokeWidth={active ? 2.2 : 1.8} /><span>{label}</span></Link>

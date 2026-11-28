@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it } from 'vitest'
-import { clearLocalData, deleteScan, exportScans, getGroomingFocus, getScans, saveScan, setGroomingFocus, type ScanRecord } from '@/lib/local/database'
+import { clearLocalData, deleteScan, exportScans, getGrowthData, getGroomingFocus, getScans, saveGrowthData, saveScan, setGroomingFocus, type ScanRecord } from '@/lib/local/database'
 
 const scan = (id: string, createdAt: string): ScanRecord => ({
   id,
@@ -51,6 +51,14 @@ describe('local scan history', () => {
     await expect(getGroomingFocus()).resolves.toBe('beard')
     await clearLocalData()
     await expect(getGroomingFocus()).resolves.toBe('general')
+  })
+
+  it('persists Growth Academy progress and clears it with local data', async () => {
+    const progress = { focus: 'hair', completed: { '2026-11-28': ['morning'] } }
+    await saveGrowthData(progress)
+    await expect(getGrowthData<typeof progress>()).resolves.toEqual(progress)
+    await clearLocalData()
+    await expect(getGrowthData()).resolves.toBeUndefined()
   })
 
   it('exports the local grooming preference with scan data', async () => {
