@@ -8,6 +8,10 @@ export const metadata: Metadata = {
   description: 'A private, browser-first grooming journal with visual hair and beard care guides, personal routines, progress tracking and local scan analysis.',
   applicationName: 'Groomly',
   manifest: '/manifest.webmanifest',
+  icons: {
+    icon: [{ url: '/groomly-official.webp', type: 'image/webp', sizes: '1254x1254' }],
+    apple: [{ url: '/groomly-official.webp', type: 'image/webp', sizes: '1254x1254' }],
+  },
   appleWebApp: { capable: true, title: 'Groomly', statusBarStyle: 'default' },
   robots: { index: true, follow: true },
 }

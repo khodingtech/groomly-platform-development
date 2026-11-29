@@ -1,10 +1,11 @@
-const CACHE = 'groomly-shell-v6'
+const CACHE = 'groomly-shell-v7'
 const APP_ROUTES = ['/', '/dashboard/', '/dashboard/scan/', '/dashboard/progress/', '/dashboard/growth/', '/about/', '/features/', '/privacy/', '/terms/']
 const LOCAL_FILES = [
   '/offline-assets.json',
   '/manifest.webmanifest',
   '/icon.svg',
   '/groomly-hero.png',
+  '/groomly-official.webp',
   '/models/mediapipe/landmark-worker.js',
   '/models/mediapipe/vision_bundle.mjs',
   '/models/mediapipe/vision_wasm_module_internal.js',
