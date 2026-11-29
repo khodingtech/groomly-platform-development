@@ -36,9 +36,10 @@ export interface ScanRecord {
 }
 
 const DB_NAME = 'groomly-local-v1'
-const DB_VERSION = 1
+const DB_VERSION = 2
 const SCANS_STORE = 'scans'
 const SETTINGS_STORE = 'settings'
+const WORKSPACE_STORE = 'workspace'
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -54,6 +55,9 @@ function openDatabase(): Promise<IDBDatabase> {
       }
       if (!database.objectStoreNames.contains(SETTINGS_STORE)) {
         database.createObjectStore(SETTINGS_STORE, { keyPath: 'key' })
+      }
+      if (!database.objectStoreNames.contains(WORKSPACE_STORE)) {
+        database.createObjectStore(WORKSPACE_STORE, { keyPath: 'id' })
       }
     }
     request.onsuccess = () => resolve(request.result)
@@ -101,22 +105,26 @@ export async function setGroomingFocus(value: GroomingFocus): Promise<GroomingFo
 export async function clearLocalData() {
   const database = await openDatabase()
   await new Promise<void>((resolve, reject) => {
-    const transaction = database.transaction([SCANS_STORE, SETTINGS_STORE], 'readwrite')
+    const transaction = database.transaction([SCANS_STORE, SETTINGS_STORE, WORKSPACE_STORE], 'readwrite')
     transaction.objectStore(SCANS_STORE).clear()
     transaction.objectStore(SETTINGS_STORE).clear()
+    transaction.objectStore(WORKSPACE_STORE).clear()
     transaction.oncomplete = () => { database.close(); resolve() }
     transaction.onerror = () => reject(transaction.error ?? new Error('Could not clear local data.'))
   })
 }
 
 export async function exportScans() {
-  const [scans, groomingFocus, theme] = await Promise.all([getScans(), getGroomingFocus(), getTheme()])
+  const [{ getWorkspaceEntries }, { getGroomlyProfile }] = await Promise.all([import('@/lib/local/workspace'), import('@/lib/local/profile')])
+  const [scans, groomingFocus, theme, entries, profile] = await Promise.all([getScans(), getGroomingFocus(), getTheme(), getWorkspaceEntries(), getGroomlyProfile()])
   return new Blob([JSON.stringify({
     product: 'Groomly',
-    version: '0.1.0',
+    version: '0.2.0',
     exportedAt: new Date().toISOString(),
-    storage: 'This local file contains saved scan images, heuristic results and preferences. It is not uploaded.',
+    storage: 'This local file contains saved scan images, heuristic results, workspace entries and preferences. It is not uploaded.',
     preferences: { groomingFocus, theme },
+    profile,
     scans,
+    workspace: entries,
   }, null, 2)], { type: 'application/json' })
 }
