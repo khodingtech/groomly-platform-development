@@ -65,4 +65,11 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .button-secondary:hover { background: var(--muted); }
 .surface { border: 1px solid var(--border); border-radius: 1.25rem; background: var(--card); }
 .focus-ring:focus-visible { outline: 3px solid #8cb89a; outline-offset: 3px; }
+.growth-guide-enter { animation: growth-guide-enter .45s cubic-bezier(.2,.75,.25,1) both; }
+.growth-guide-art { animation: growth-guide-art .7s cubic-bezier(.2,.75,.25,1) both; }
+.growth-guide-step { animation: growth-guide-enter .4s cubic-bezier(.2,.75,.25,1) both; }
+.growth-guide-link { transition: transform .2s ease, box-shadow .2s ease, background-color .2s ease; }
+.growth-guide-link:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgb(20 42 34 / .12); }
+@keyframes growth-guide-enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes growth-guide-art { from { opacity: 0; transform: scale(1.025); } to { opacity: 1; transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
