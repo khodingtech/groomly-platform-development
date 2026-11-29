@@ -1,5 +1,4 @@
 import Link from 'next/link'
-import { BrandLogo } from '@/components/groomly/brand-logo'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 
 const pages = {
@@ -11,5 +10,5 @@ const pages = {
 
 export function StaticPage({ page }: { page: keyof typeof pages }) {
   const content = pages[page]
-  return <main className="min-h-screen bg-background px-5 text-foreground md:px-8"><header className="mx-auto flex max-w-5xl items-center justify-between py-5"><BrandLogo /><Link href="/dashboard" className="button-primary">Open app <ArrowRight size={15} /></Link></header><article className="mx-auto max-w-3xl py-14 md:py-24"><p className="eyebrow">{content.eyebrow}</p><h1 className="editorial-title mt-4 text-5xl leading-[1.02] tracking-[-.055em] md:text-7xl">{content.title}</h1><div className="mt-9 flex max-w-2xl flex-col gap-5">{content.paragraphs.map((paragraph) => <p key={paragraph} className="text-base leading-7 text-muted-foreground">{paragraph}</p>)}</div><Link href="/" className="mt-10 inline-flex items-center gap-2 text-sm font-medium"><ArrowLeft size={15} /> Back home</Link></article><footer className="mx-auto max-w-5xl border-t border-border py-5 text-xs text-muted-foreground">Groomly · v0.1.0 · Khoding Technologies</footer></main>
+  return <main className="min-h-screen bg-background px-5 text-foreground md:px-8"><header className="mx-auto flex max-w-5xl items-center justify-between py-5"><Link href="/" className="flex items-center gap-2.5"><span className="brand-mark">g</span><span className="font-semibold tracking-tight">groomly.</span></Link><Link href="/dashboard" className="button-primary">Open app <ArrowRight size={15} /></Link></header><article className="mx-auto max-w-3xl py-14 md:py-24"><p className="eyebrow">{content.eyebrow}</p><h1 className="editorial-title mt-4 text-5xl leading-[1.02] tracking-[-.055em] md:text-7xl">{content.title}</h1><div className="mt-9 flex max-w-2xl flex-col gap-5">{content.paragraphs.map((paragraph) => <p key={paragraph} className="text-base leading-7 text-muted-foreground">{paragraph}</p>)}</div><Link href="/" className="mt-10 inline-flex items-center gap-2 text-sm font-medium"><ArrowLeft size={15} /> Back home</Link></article><footer className="mx-auto max-w-5xl border-t border-border py-5 text-xs text-muted-foreground">Groomly · v0.1.0 · Khoding Technologies</footer></main>
 }

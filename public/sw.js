@@ -1,16 +1,13 @@
-const CACHE = 'groomly-shell-v7'
-const APP_ROUTES = ['/', '/dashboard/', '/dashboard/scan/', '/dashboard/progress/', '/dashboard/growth/', '/about/', '/features/', '/privacy/', '/terms/']
+const CACHE = 'groomly-shell-v5'
+const APP_ROUTES = ['/', '/dashboard/', '/dashboard/scan/', '/dashboard/progress/', '/about/', '/features/', '/privacy/', '/terms/']
 const LOCAL_FILES = [
   '/offline-assets.json',
   '/manifest.webmanifest',
   '/icon.svg',
   '/groomly-hero.png',
-  '/groomly-official.webp',
   '/models/mediapipe/landmark-worker.js',
   '/models/mediapipe/vision_bundle.mjs',
   '/models/mediapipe/vision_wasm_module_internal.js',
-  '/models/mediapipe/vision_wasm_module_internal.wasm',
-  '/models/face_landmarker.task',
   '/models/LICENSE',
   '/models/NOTICE.txt',
 ]
@@ -47,33 +44,16 @@ self.addEventListener('fetch', (event) => {
     const cached = await caches.match(request)
     if (request.mode !== 'navigate' && cached) return cached
 
-    let response
     try {
-      response = await fetch(request)
-    } catch {
-      if (cached) return cached
-      if (request.mode === 'navigate') {
-        return (await caches.match('/dashboard/')) ?? offlineResponse()
-      }
-      return offlineResponse()
-    }
-
-    if (response.ok && response.type === 'basic') {
-      try {
+      const response = await fetch(request)
+      if (response.ok && response.type === 'basic') {
         const cache = await caches.open(CACHE)
         await cache.put(request, response.clone())
-      } catch {
-        // A cache quota or write error must not discard a successful network response.
       }
+      return response
+    } catch {
+      if (cached) return cached
+      return request.mode === 'navigate' ? caches.match('/dashboard/') : Response.error()
     }
-    return response
   })())
 })
-
-function offlineResponse() {
-  return new Response('This resource is unavailable offline. Reconnect and try again.', {
-    status: 503,
-    statusText: 'Service Unavailable',
-    headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
-  })
-}

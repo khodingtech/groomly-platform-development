@@ -1,13 +1,12 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import { BrandLogo } from '@/components/groomly/brand-logo'
 import { ArrowRight, ScanFace, ShieldCheck, Sparkles } from 'lucide-react'
 
 export function MarketingPage() {
   return (
     <main className="min-h-screen bg-background text-foreground">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5 md:px-8">
-        <BrandLogo large />
+        <Link href="/" aria-label="Groomly home" className="flex items-center gap-2.5"><span className="brand-mark">g</span><span className="text-lg font-semibold tracking-tight">groomly<span className="text-[#789a84]">.</span></span></Link>
         <nav aria-label="Main navigation" className="hidden items-center gap-7 text-sm text-muted-foreground sm:flex"><Link href="/features">How it works</Link><Link href="/about">About</Link><Link href="/privacy">Privacy</Link></nav>
         <Link href="/dashboard" className="button-primary">Open Groomly <ArrowRight size={15} aria-hidden="true" /></Link>
       </header>

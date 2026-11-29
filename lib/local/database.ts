@@ -24,10 +24,9 @@ export interface ScanRecord {
 }
 
 const DB_NAME = 'groomly-local-v1'
-const DB_VERSION = 2
+const DB_VERSION = 1
 const SCANS_STORE = 'scans'
 const SETTINGS_STORE = 'settings'
-const GROWTH_STORE = 'growth'
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -43,9 +42,6 @@ function openDatabase(): Promise<IDBDatabase> {
       }
       if (!database.objectStoreNames.contains(SETTINGS_STORE)) {
         database.createObjectStore(SETTINGS_STORE, { keyPath: 'key' })
-      }
-      if (!database.objectStoreNames.contains(GROWTH_STORE)) {
-        database.createObjectStore(GROWTH_STORE, { keyPath: 'key' })
       }
     }
     request.onsuccess = () => resolve(request.result)
@@ -79,13 +75,6 @@ export async function getTheme(): Promise<'light' | 'dark'> {
 
 export const setTheme = (value: 'light' | 'dark') => withStore<IDBValidKey>(SETTINGS_STORE, 'readwrite', (store) => store.put({ key: 'theme', value }))
 
-export async function getGrowthData<T>(): Promise<T | undefined> {
-  const result = await withStore<{ key: string; value: T } | undefined>(GROWTH_STORE, 'readonly', (store) => store.get('academy'))
-  return result?.value
-}
-
-export const saveGrowthData = <T,>(value: T) => withStore<IDBValidKey>(GROWTH_STORE, 'readwrite', (store) => store.put({ key: 'academy', value }))
-
 export async function getGroomingFocus(): Promise<GroomingFocus> {
   const result = await withStore<{ key: string; value: unknown } | undefined>(SETTINGS_STORE, 'readonly', (store) => store.get('grooming-focus'))
   const value = result?.value
@@ -100,10 +89,9 @@ export async function setGroomingFocus(value: GroomingFocus): Promise<GroomingFo
 export async function clearLocalData() {
   const database = await openDatabase()
   await new Promise<void>((resolve, reject) => {
-    const transaction = database.transaction([SCANS_STORE, SETTINGS_STORE, GROWTH_STORE], 'readwrite')
+    const transaction = database.transaction([SCANS_STORE, SETTINGS_STORE], 'readwrite')
     transaction.objectStore(SCANS_STORE).clear()
     transaction.objectStore(SETTINGS_STORE).clear()
-    transaction.objectStore(GROWTH_STORE).clear()
     transaction.oncomplete = () => { database.close(); resolve() }
     transaction.onerror = () => reject(transaction.error ?? new Error('Could not clear local data.'))
   })
