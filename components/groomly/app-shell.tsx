@@ -5,12 +5,13 @@ import Link from 'next/link'
 import { BrandLogo } from '@/components/groomly/brand-logo'
 import { usePathname } from 'next/navigation'
 import useSWR from 'swr'
-import { ArrowUpRight, ChartNoAxesColumnIncreasing, House, ScanFace, Sun, Moon } from 'lucide-react'
+import { ArrowUpRight, BookOpen, ChartNoAxesColumnIncreasing, House, ScanFace, Sun, Moon } from 'lucide-react'
 import { getTheme, setTheme } from '@/lib/local/database'
 
 const navigation = [
   { href: '/dashboard', label: 'Home', icon: House },
   { href: '/dashboard/scan', label: 'Scan', icon: ScanFace },
+  { href: '/dashboard/growth-guide', label: 'Guide', icon: BookOpen },
   { href: '/dashboard/progress', label: 'Journal', icon: ChartNoAxesColumnIncreasing },
 ]
 
@@ -33,7 +34,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen bg-background text-foreground">
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-[248px] flex-col border-r border-border bg-card px-5 py-6 lg:flex">
         <BrandLogo large />
-        <p className="eyebrow mt-12 px-3">Your private journal</p>
+        <p className="eyebrow mt-12 px-3">Your Groomly apps</p>
         <nav aria-label="Groomly sections" className="mt-3 flex flex-col gap-1">
           {navigation.map(({ href, label, icon: Icon }) => {
             const active = href === '/dashboard' ? pathname === href : pathname.startsWith(href)
@@ -51,7 +52,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
         <main className={`mx-auto h-[calc(100dvh-123px)] w-full max-w-6xl overflow-y-auto overscroll-contain sm:px-6 md:pt-8 lg:h-auto lg:overflow-visible lg:px-10 lg:pb-12 ${isScanner ? 'px-3 pt-2 pb-3' : 'px-4 pt-4 pb-3'}`}>{children}</main>
       </div>
-      <nav aria-label="Main app navigation" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 items-center border-t border-border bg-card/95 px-5 pb-[max(.45rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur lg:hidden">
+      <nav aria-label="Main app navigation" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 items-center border-t border-border bg-card/95 px-3 pb-[max(.45rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur lg:hidden">
         {navigation.map(({ href, label, icon: Icon }) => {
           const active = href === '/dashboard' ? pathname === href : pathname.startsWith(href)
           const isScanTab = href === '/dashboard/scan'

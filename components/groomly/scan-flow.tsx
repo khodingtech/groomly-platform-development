@@ -215,17 +215,13 @@ export function ScanFlow() {
     }
     if (operationId !== scanGenerationRef.current) return
 
-    if (!result.quality?.accepted) {
-      setLandmarks(result.landmarks3d?.map(([x, y, z]) => ({ x, y, z })) ?? [])
-      setModelStatus(`Face Landmarker returned ${result.landmarkCount} points; ${result.headHair ? 'head-hair mask returned' : 'head-hair mask unavailable'}.`)
-      setQuality(result.quality ?? null)
-      setCameraCaptureEnabled(true)
-      setGuide(result.quality?.guidance ?? 'Adjust the photo and try again.')
-      setStep('capture')
-      setError(result.quality?.guidance ?? 'This view did not meet scan-quality requirements.')
-      return
+    const qualityReport: ScanQualityReport = result.quality ?? {
+      score: 0,
+      accepted: false,
+      factors: { framing: 0, pose: 0, visibility: null, lighting: 0, sharpness: 0, stability: null },
+      issues: ['Quality analysis was unavailable for this view.'],
+      guidance: 'Quality notes were unavailable for this view.',
     }
-
     const capture: ScanCaptureRecord = {
       angle,
       capturedAt: new Date().toISOString(),
@@ -236,7 +232,7 @@ export function ScanFlow() {
       facialTransformationMatrix: result.facialTransformationMatrix ?? null,
       blendshapes: result.blendshapes ?? [],
       pose: result.pose ?? { yawDegrees: 0, pitchDegrees: 0, rollDegrees: 0, source: 'landmark-proxy' },
-      quality: result.quality,
+      quality: qualityReport,
       headHair: result.headHair ?? null,
       facialHairAppearance: result.facialHairAppearance ?? { lowerFace: 0, leftCheek: 0, rightCheek: 0, chin: 0, moustache: 0, label: 'unvalidated-image-texture-proxy' },
     }
@@ -286,10 +282,6 @@ export function ScanFlow() {
       setError('The camera is still starting. Wait a moment and try again.')
       return
     }
-    if (!quality?.accepted) {
-      setError(quality?.guidance ?? 'Wait until the face mesh and scan-quality checks are ready.')
-      return
-    }
     const canvas = document.createElement('canvas')
     canvas.width = video.videoWidth
     canvas.height = video.videoHeight
@@ -299,7 +291,7 @@ export function ScanFlow() {
       return
     }
     context.drawImage(video, 0, 0, canvas.width, canvas.height)
-    await completeCapture(canvas, currentAngle, quality.factors.stability ?? undefined)
+    await completeCapture(canvas, currentAngle, quality?.factors.stability ?? undefined)
   }
 
   async function readUpload(file?: File) {
@@ -308,8 +300,8 @@ export function ScanFlow() {
       setError('Choose a photo file such as JPG, PNG or WebP.')
       return
     }
-    if (file.size > 20 * 1024 * 1024) {
-      setError('This photo is over 20 MB. Choose a smaller image to protect device memory.')
+    if (file.size > 40 * 1024 * 1024) {
+      setError('This photo is over 40 MB. Choose a smaller image to protect device memory.')
       return
     }
     setError('')
@@ -318,11 +310,16 @@ export function ScanFlow() {
     image.crossOrigin = 'anonymous'
     image.onload = async () => {
       try {
-        if (image.naturalWidth * image.naturalHeight > 40_000_000) {
-          setError('This photo is too large for safe browser processing. Choose an image under 40 megapixels.')
-          return
-        }
-        await completeCapture(image, currentAngle)
+        const scale = Math.min(1, 2048 / Math.max(image.naturalWidth, image.naturalHeight))
+        const canvas = document.createElement('canvas')
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
+        const context = canvas.getContext('2d', { willReadFrequently: true })
+        if (!context) throw new Error('This browser could not prepare the photo. Try another image.')
+        context.drawImage(image, 0, 0, canvas.width, canvas.height)
+        await completeCapture(canvas, currentAngle)
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : 'This photo could not be prepared for local analysis.')
       } finally { URL.revokeObjectURL(imageUrl) }
     }
     image.onerror = () => { URL.revokeObjectURL(imageUrl); setError('This image could not be opened. Try another photo.') }
@@ -362,31 +359,29 @@ export function ScanFlow() {
       <Link href="/dashboard" className="mb-2 hidden items-center gap-1.5 text-xs text-muted-foreground sm:inline-flex"><ArrowLeft size={14} /> Back home</Link>
       <p className="eyebrow hidden sm:block">Guided local scanner</p>
       <h1 className="editorial-title text-2xl tracking-tight sm:mt-2 sm:text-4xl md:text-5xl">Find your light.</h1>
-      <p className="mt-1 hidden max-w-xl text-sm leading-6 text-muted-foreground sm:block">Capture front, subject-left and subject-right views. Each photo must pass on-device framing, pose, exposure, sharpness and stability checks before the scan advances.</p>
+      <p className="mt-1 hidden max-w-xl text-sm leading-6 text-muted-foreground sm:block">Capture the front and both side views. Quality notes help you understand each image, but they will not block your scan.</p>
     </div>
     <ol aria-label="Three-view scan progress" className="mb-3 grid grid-cols-3 gap-1.5 sm:mb-4 sm:gap-2">{scanAngles.map((angle, index) => <li key={angle} aria-current={index === angleIndex ? 'step' : undefined} className={`flex min-h-9 items-center gap-1.5 rounded-xl border px-2 text-[10px] sm:min-h-10 sm:gap-2 sm:px-3 sm:text-[11px] ${index < captures.length ? 'border-[#9dbda5] bg-secondary text-foreground' : index === angleIndex ? 'border-primary bg-card font-semibold' : 'border-border text-muted-foreground'}`}><span className="grid size-5 shrink-0 place-items-center rounded-full bg-muted text-[9px]">{index < captures.length ? <Check size={12} /> : index + 1}</span>{angleLabels[angle]}</li>)}</ol>
     <div className="grid gap-3 md:grid-cols-[1.2fr_.8fr] md:gap-5">
-      <div className="surface overflow-hidden p-2 sm:p-3"><ScanLivePreview videoRef={videoRef} active={cameraActive} facing={cameraFacing} angle={currentAngle} landmarks={landmarks} meshConnections={meshConnections} guide={cameraActive ? guide : 'Choose camera or upload a photo for this view.'} modelStatus={modelStatus} /><div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-1"><span className="hidden text-[10px] text-muted-foreground md:block">Live mesh uses local 3D landmarks; preview mirroring does not change stored orientation.</span>{cameraActive && <button type="button" onClick={() => void startCamera(cameraFacing === 'user' ? 'environment' : 'user')} className="button-secondary min-h-8 px-3 text-[10px]">Switch to {cameraFacing === 'user' ? 'rear' : 'front'} camera</button>}</div></div>
+      <div className="surface overflow-hidden p-2 sm:p-3"><ScanLivePreview videoRef={videoRef} active={cameraActive} facing={cameraFacing} angle={currentAngle} landmarks={landmarks} meshConnections={meshConnections} guide={cameraActive ? guide : 'Choose camera or upload a photo for this view.'} modelStatus={modelStatus} /><div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-1"><span className="hidden text-[10px] text-muted-foreground md:block">Live mesh uses local 3D landmarks; preview mirroring does not change stored orientation.</span>{cameraActive && <div className="flex items-center gap-2"><button type="button" onClick={() => void startCamera(cameraFacing === 'user' ? 'environment' : 'user')} className="button-secondary min-h-8 px-3 text-[10px]">Switch camera</button><button type="button" onClick={stopCamera} className="min-h-8 px-2 text-[10px] text-muted-foreground underline">Turn off</button></div>}</div></div>
       <div className="flex flex-col gap-2.5 sm:gap-3">
         <div className="surface p-2.5 sm:p-4">
-          <label className="flex cursor-pointer items-start gap-2 text-[10px] leading-4 sm:text-xs sm:leading-5"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[#142a22]"/><span><span className="font-semibold">Consent required.</span> I agree to local face analysis and understand results are experimental, not medical advice.</span></label>
-          <details className="mt-1.5 border-t border-border pt-1.5 text-[10px] leading-4 text-muted-foreground"><summary className="cursor-pointer font-medium text-foreground">Privacy & scan limits</summary><p className="mt-1">Face geometry and head-hair segmentation run locally. Facial-hair values are experimental image-texture proxies, not a beard segmentation model. First setup downloads about 19.7 MB of local model/runtime files; once cached, scans can work offline. Your photos never leave this device.</p></details>
+          <label className="flex cursor-pointer items-start gap-2 text-[10px] leading-4 sm:text-xs sm:leading-5"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[#142a22]"/><span><span className="font-semibold">Consent required.</span> I agree to on-device face analysis and understand the results are experimental.</span></label>
+          <details className="mt-1.5 hidden border-t border-border pt-1.5 text-[10px] leading-4 text-muted-foreground sm:block"><summary className="cursor-pointer font-medium text-foreground">Privacy & scan limits</summary><p className="mt-1">Face geometry and head-hair segmentation run locally. Facial-hair values are experimental image-texture proxies, not a beard segmentation model. First setup downloads about 19.7 MB of local model/runtime files; once cached, scans can work offline. Your photos never leave this device.</p></details>
         </div>
-        {cameraActive && <div className={`rounded-xl border p-2.5 text-[10px] leading-4 sm:p-3 sm:text-xs ${quality?.accepted ? 'border-[#9dbda5]/50 bg-secondary text-foreground' : 'border-border bg-card text-muted-foreground'}`} role="status"><span className="font-semibold">{quality ? `Scan quality ${quality.score}/100` : 'Checking frame'}:</span> {guide}{quality && <span className="mt-1 block">Framing {quality.factors.framing} · pose {quality.factors.pose} · mesh visibility {quality.factors.visibility ?? 'n/a'} · light {quality.factors.lighting} · sharpness {quality.factors.sharpness} · stability {quality.factors.stability ?? 'n/a'}</span>}</div>}
+        {cameraActive && <div className={`hidden rounded-xl border p-2.5 text-[10px] leading-4 sm:block sm:p-3 sm:text-xs ${quality?.accepted ? 'border-[#9dbda5]/50 bg-secondary text-foreground' : 'border-border bg-card text-muted-foreground'}`} role="status"><span className="font-semibold">{quality ? `Scan quality ${quality.score}/100` : 'Checking frame'}:</span> {guide}{quality && <span className="mt-1 block">Framing {quality.factors.framing} · pose {quality.factors.pose} · mesh visibility {quality.factors.visibility ?? 'n/a'} · light {quality.factors.lighting} · sharpness {quality.factors.sharpness} · stability {quality.factors.stability ?? 'n/a'}</span>}</div>}
         <div className="grid grid-cols-2 gap-2 md:flex md:flex-col md:gap-3">
-          {!cameraActive ? <button type="button" onClick={() => void startCamera('user')} disabled={!consent} className="button-primary w-full px-2 text-[11px] disabled:cursor-not-allowed disabled:opacity-45 sm:text-sm"><Camera size={15}/> Allow camera</button> : <button type="button" onClick={() => void captureFrame()} disabled={!consent || !cameraReady || !quality?.accepted} className="button-primary w-full px-2 text-[11px] disabled:cursor-not-allowed disabled:opacity-45 sm:text-sm"><Camera size={15}/> {cameraReady ? 'Capture view' : 'Loading model…'}</button>}
-          <input ref={uploadRef} type="file" accept="image/jpeg,image/png,image/webp,image/*" capture="user" className="sr-only" onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; void readUpload(file) }} aria-label={`Choose a photo for the ${angleLabels[currentAngle].toLowerCase()} view`}/>
+          {!cameraActive ? <button type="button" onClick={() => void startCamera('user')} disabled={!consent} className="button-primary w-full px-2 text-[11px] disabled:cursor-not-allowed disabled:opacity-45 sm:text-sm"><Camera size={15}/> Allow camera</button> : <button type="button" onClick={() => void captureFrame()} disabled={!consent || !cameraReady} className="button-primary w-full px-2 text-[11px] disabled:cursor-not-allowed disabled:opacity-45 sm:text-sm"><Camera size={15}/> {cameraReady ? 'Capture view' : 'Loading model…'}</button>}
+          <input ref={uploadRef} type="file" accept="image/*" className="sr-only" onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; void readUpload(file) }} aria-label={`Choose a photo for the ${angleLabels[currentAngle].toLowerCase()} view`}/>
           <button type="button" onClick={() => { if (cameraActive) stopCamera(); uploadRef.current?.click() }} disabled={!consent} className="button-secondary w-full px-2 text-[11px] disabled:opacity-45 sm:text-sm"><ImagePlus size={15}/> Choose photo</button>
-          {cameraActive && <button type="button" onClick={stopCamera} className="button-secondary col-span-2 w-full md:col-span-1">Turn camera off</button>}
         </div>
-        <p className="hidden text-center text-[10px] leading-4 text-muted-foreground sm:block">JPEG, PNG or WebP · up to 20 MB · each upload is checked against the active angle.</p>
+        <p className="hidden text-center text-[10px] leading-4 text-muted-foreground sm:block">Choose any image format · up to 40 MB · photos are reduced for on-device analysis.</p>
         {captures.length > 0 && <button type="button" onClick={retakePrevious} className="button-secondary w-full"><RotateCcw size={14}/> Retake previous view</button>}
         <button type="button" onClick={cancelScan} className="min-h-8 text-[10px] text-muted-foreground underline">Cancel scan and discard captures</button>
       </div>
     </div>
-    {quality && !cameraActive && <div role="status" className="mt-3 rounded-xl border border-border bg-card p-3 text-xs leading-5"><p className="font-semibold">View not accepted · quality {quality.score}/100</p><p className="mt-1">{guide}</p><p className="mt-1 text-[10px] text-muted-foreground">{modelStatus} · no result was saved. Adjust the image or choose another view.</p></div>}
     {error && <div role="alert" className="mt-3 flex items-start gap-2 rounded-xl border border-[#c47555]/35 bg-[#c47555]/10 p-3 text-xs leading-5"><TriangleAlert size={15} className="mt-0.5 shrink-0"/>{error}</div>}
-    {captures.length > 0 && <div className="mt-4 rounded-2xl bg-muted/70 p-3 sm:p-4"><p className="text-xs font-semibold">Captured this session · {captures.length} of {scanAngles.length}</p><div className="mt-2 flex flex-wrap gap-2">{captures.map((capture) => <span key={capture.angle} className="rounded-full border border-border bg-card px-3 py-1.5 text-[10px]">{angleLabels[capture.angle]} · {capture.landmarks3d.length} points · {capture.headHair ? 'head-hair mask' : 'mask unavailable'} · quality {capture.quality.score}/100</span>)}</div><p className="mt-2 text-[10px] leading-4 text-muted-foreground">Captures stay in page memory until all views pass and the scan is saved. Cancel discards this session.</p></div>}
+    {captures.length > 0 && <div className="mt-4 hidden rounded-2xl bg-muted/70 p-3 sm:block sm:p-4"><p className="text-xs font-semibold">Captured this session · {captures.length} of {scanAngles.length}</p><div className="mt-2 flex flex-wrap gap-2">{captures.map((capture) => <span key={capture.angle} className="rounded-full border border-border bg-card px-3 py-1.5 text-[10px]">{angleLabels[capture.angle]} · {capture.landmarks3d.length} points · {capture.headHair ? 'head-hair mask' : 'mask unavailable'} · quality {capture.quality.score}/100</span>)}</div><p className="mt-2 text-[10px] leading-4 text-muted-foreground">Captures stay in page memory until all three views are captured and the scan is saved. Cancel discards this session.</p></div>}
     <details className="mt-4 hidden rounded-2xl border border-border bg-secondary/40 p-4 md:block"><summary className="cursor-pointer text-xs font-semibold">Model and quality limits</summary><p className="mt-2 text-xs leading-5 text-muted-foreground">Head-hair segmentation marks visible head hair only. It does not assess the crown, back or entire scalp from a frontal photo. Scan quality thresholds are transparent heuristics and have not been clinically or demographically calibrated.</p></details>
   </section>
 }
