@@ -31,7 +31,7 @@ test('camera preview can be opened and released on-device', async ({ page, conte
   await expect(page.getByRole('button', { name: /allow camera & start/i })).toBeVisible()
 })
 
-test('local upload runs the bundled face and head-hair models before the quality gate', async ({ page }) => {
+test('bundled models process a local illustration fixture and the quality gate rejects saving it', async ({ page }) => {
   test.setTimeout(180_000)
   await page.goto('/dashboard/scan')
   await page.getByRole('checkbox', { name: /i agree to local face geometry and image analysis/i }).check()
@@ -41,7 +41,9 @@ test('local upload runs the bundled face and head-hair models before the quality
   await Promise.all([faceModelResponse, hairModelResponse])
 
   await expect(page.getByText(/478 points/)).toBeVisible({ timeout: 90_000 })
-  await expect(page.getByText(/head-hair mask/)).toBeVisible()
+  await expect(page.getByText(/head-hair mask returned/)).toBeVisible()
+  await expect(page.getByText(/view not accepted/i)).toBeVisible()
+  await expect(page.getByText(/no result was saved/i)).toBeVisible()
   await page.goto('/dashboard/progress')
   await expect(page.getByText(/your journal begins with one scan/i)).toBeVisible()
 })

@@ -34,7 +34,7 @@ export function ScanFlow() {
   const [cameraActive, setCameraActive] = useState(false)
   const [cameraReady, setCameraReady] = useState(false)
   const [cameraFacing, setCameraFacing] = useState<'user' | 'environment'>('user')
-  const [modelStatus, setModelStatus] = useState('Models load only after consent and a scan action.')
+  const [modelStatus, setModelStatus] = useState('Local models are cached during first setup.')
   const [landmarks, setLandmarks] = useState<Landmark3D[]>([])
   const [meshConnections, setMeshConnections] = useState<Array<[number, number]>>([])
   const [quality, setQuality] = useState<ScanQualityReport | null>(null)
@@ -143,7 +143,7 @@ export function ScanFlow() {
     setCameraReady(false)
     setLandmarks([])
     setQuality(null)
-    setModelStatus('Models load only after consent and a scan action.')
+    setModelStatus('Local models are cached during first setup.')
   }
 
   async function startCamera(facing: 'user' | 'environment' = cameraFacing) {
@@ -363,7 +363,7 @@ export function ScanFlow() {
     <div className="grid gap-5 md:grid-cols-[1.2fr_.8fr]">
       <div className="surface overflow-hidden p-2.5 sm:p-3"><ScanLivePreview videoRef={videoRef} active={cameraActive} facing={cameraFacing} angle={currentAngle} landmarks={landmarks} meshConnections={meshConnections} guide={cameraActive ? guide : 'Choose camera or upload a photo for this view.'} modelStatus={modelStatus} /><div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1"><span className="text-[10px] text-muted-foreground">Live mesh uses local 3D landmarks; preview mirroring does not change stored orientation.</span>{cameraActive && <button type="button" onClick={() => void startCamera(cameraFacing === 'user' ? 'environment' : 'user')} className="button-secondary min-h-9 px-3 text-[10px]">Switch to {cameraFacing === 'user' ? 'rear' : 'front'} camera</button>}</div></div>
       <div className="flex flex-col gap-4">
-        <div className="surface p-4"><div className="flex items-start gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary text-primary"><ShieldCheck size={17} /></span><div><p className="text-sm font-semibold">Your explicit consent</p><p className="mt-1 text-xs leading-5 text-muted-foreground">Face geometry and head-hair segmentation run locally. Facial-hair values are experimental image-texture proxies, not a beard segmentation model.</p></div></div><label className="mt-4 flex cursor-pointer items-start gap-3 border-t border-border pt-4 text-xs leading-5"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} className="mt-0.5 size-4 accent-[#142a22]"/><span>I agree to local face geometry and image analysis. I understand this is an experimental visual estimate, not medical advice.</span></label></div>
+        <div className="surface p-4"><div className="flex items-start gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary text-primary"><ShieldCheck size={17} /></span><div><p className="text-sm font-semibold">Your explicit consent</p><p className="mt-1 text-xs leading-5 text-muted-foreground">Face geometry and head-hair segmentation run locally. Facial-hair values are experimental image-texture proxies, not a beard segmentation model.</p><p className="mt-2 text-[10px] leading-4 text-muted-foreground">First setup downloads about 19.7 MB of local model/runtime files; once cached, scans can work offline. App files are additional. Your photos never leave this device.</p></div></div><label className="mt-4 flex cursor-pointer items-start gap-3 border-t border-border pt-4 text-xs leading-5"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} className="mt-0.5 size-4 accent-[#142a22]"/><span>I agree to local face geometry and image analysis. I understand this is an experimental visual estimate, not medical advice.</span></label></div>
         {cameraActive && <div className={`rounded-xl border p-3 text-xs ${quality?.accepted ? 'border-[#9dbda5]/50 bg-secondary text-foreground' : 'border-border bg-card text-muted-foreground'}`} role="status"><span className="font-semibold">{quality ? `Scan quality ${quality.score}/100` : 'Checking frame'}:</span> {guide}{quality && <span className="mt-1 block text-[10px]">Framing {quality.factors.framing} · pose {quality.factors.pose} · mesh visibility {quality.factors.visibility ?? 'n/a'} · light {quality.factors.lighting} · sharpness {quality.factors.sharpness} · stability {quality.factors.stability ?? 'n/a'}</span>}</div>}
         {!cameraActive ? <button type="button" onClick={() => void startCamera('user')} disabled={!consent} className="button-primary w-full disabled:cursor-not-allowed disabled:opacity-45"><Camera size={16}/> Allow camera & start</button> : <button type="button" onClick={() => void captureFrame()} disabled={!consent || !cameraReady || !quality?.accepted} className="button-primary w-full disabled:cursor-not-allowed disabled:opacity-45"><Camera size={16}/> {cameraReady ? 'Capture this view' : 'Loading local model…'}</button>}
         {cameraActive && <button type="button" onClick={stopCamera} className="button-secondary w-full">Turn camera off</button>}

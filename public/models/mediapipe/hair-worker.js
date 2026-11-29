@@ -26,6 +26,7 @@ async function createSegmenter() {
     })
   } catch {
     postStatus('Head-hair segmentation is using the local CPU/WASM fallback on this browser.')
+    visionFileset = await FilesetResolver.forVisionTasks('/models/mediapipe', true)
     return ImageSegmenter.createFromOptions(visionFileset, {
       baseOptions: { modelAssetPath: '/models/hair_segmentation.tflite', delegate: 'CPU' },
       runningMode: 'IMAGE',

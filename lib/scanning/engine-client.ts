@@ -72,7 +72,13 @@ export class BrowserScanEngine {
       }
       this.faceWorker.onerror = () => {
         window.clearTimeout(timeout)
-        reject(new Error('The local face worker stopped unexpectedly. Try again or choose a photo.'))
+        const error = new Error('The local face worker stopped unexpectedly. Try again or choose a photo.')
+        for (const request of this.facePending.values()) request.reject(error)
+        this.facePending.clear()
+        this.faceWorker?.terminate()
+        this.faceWorker = null
+        this.faceReady = null
+        reject(error)
       }
       const capabilities = detectDeviceCapabilities()
       this.faceWorker.postMessage({ type: 'initialize', preferGpu: prefersMediaPipeGpu(capabilities) })
@@ -121,7 +127,13 @@ export class BrowserScanEngine {
       }
       this.hairWorker.onerror = () => {
         window.clearTimeout(timeout)
-        reject(new Error('The local head-hair worker stopped unexpectedly.'))
+        const error = new Error('The local head-hair worker stopped unexpectedly.')
+        for (const request of this.hairPending.values()) request.reject(error)
+        this.hairPending.clear()
+        this.hairWorker?.terminate()
+        this.hairWorker = null
+        this.hairReady = null
+        reject(error)
       }
       const capabilities = detectDeviceCapabilities()
       this.hairWorker.postMessage({ type: 'initialize', preferGpu: prefersMediaPipeGpu(capabilities) })

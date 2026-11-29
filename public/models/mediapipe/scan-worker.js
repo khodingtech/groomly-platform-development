@@ -35,7 +35,8 @@ async function createFaceLandmarker() {
     })
   } catch {
     postStatus('Face landmarks are using the local CPU/WASM fallback on this browser.')
-    return FaceLandmarker.createFromOptions(visionFileset, {
+    const fallbackFileset = await FilesetResolver.forVisionTasks('/models/mediapipe', true)
+    return FaceLandmarker.createFromOptions(fallbackFileset, {
       baseOptions: { modelAssetPath: '/models/face_landmarker.task', delegate: 'CPU' },
       runningMode: 'VIDEO',
       numFaces: 1,
