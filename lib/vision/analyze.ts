@@ -1,109 +1,22 @@
 import type { GroomingFocus, ScanRecord } from '@/lib/local/database'
+import { analyzeFaceGeometry, classifyFaceShape } from '@/lib/scanning/face-geometry-engine'
+import { estimateFacialHairAppearanceProxy } from '@/lib/scanning/facial-hair-engine'
+import { analyzeHeadHairMask } from '@/lib/scanning/head-hair-engine'
+import { BrowserScanEngine } from '@/lib/scanning/engine-client'
+import { evaluateScanQuality, estimateFacePose } from '@/lib/scanning/quality'
+import type { ScanAngle } from '@/lib/scanning/types'
 
-type Landmark = { x: number; y: number; z?: number }
-type LandmarkSet = Landmark[]
-type AnalysisResult = Omit<ScanRecord, 'id' | 'createdAt'>
+export { classifyFaceShape }
+type AnalysisResult = Omit<ScanRecord, 'id' | 'createdAt' | 'captures'>
 type AnalysisProgress = (message: string) => void
 
-function detectLandmarks(bitmap: ImageBitmap, onProgress?: AnalysisProgress) {
-  return new Promise<LandmarkSet>((resolve, reject) => {
-    if (typeof Worker === 'undefined') {
-      bitmap.close()
-      reject(new Error('This browser does not support local worker-based face analysis. Try an up-to-date browser.'))
-      return
-    }
-
-    let worker: Worker
-    try {
-      worker = new Worker('/models/mediapipe/landmark-worker.js', { type: 'module' })
-    } catch {
-      bitmap.close()
-      reject(new Error('The local vision worker could not start. Reload the app and try again.'))
-      return
-    }
-    const timeout = window.setTimeout(() => {
-      worker.terminate()
-      reject(new Error('On-device analysis took too long on this device. Try a smaller or brighter image.'))
-    }, 120_000)
-    const finish = () => {
-      window.clearTimeout(timeout)
-      worker.terminate()
-    }
-
-    worker.onmessage = (event: MessageEvent<{ type: string; message?: string; landmarks?: LandmarkSet }>) => {
-      if (event.data.type === 'status' && event.data.message) {
-        onProgress?.(event.data.message)
-        return
-      }
-      finish()
-      if (event.data.type === 'error') {
-        reject(new Error(event.data.message || 'The bundled face model could not run.'))
-      } else if (event.data.landmarks) {
-        resolve(event.data.landmarks)
-      } else {
-        reject(new Error('The face model returned no landmark data.'))
-      }
-    }
-    worker.onerror = () => {
-      finish()
-      reject(new Error('The local vision worker could not start. Reload the app and try again.'))
-    }
-
-    try {
-      worker.postMessage({ bitmap }, [bitmap])
-    } catch {
-      finish()
-      bitmap.close()
-      reject(new Error('This browser could not transfer the image to the local vision worker.'))
-    }
-  })
-}
-
-const distance = (a: Landmark, b: Landmark) => Math.hypot(a.x - b.x, a.y - b.y)
-const point = (landmarks: LandmarkSet, index: number) => landmarks[index]
-const clampPercent = (value: number) => Math.round(Math.max(0, Math.min(100, value)))
-
-export function classifyFaceShape(ratio: number, jawRatio: number) {
-  if (ratio < 0.68) return 'Long'
-  if (ratio > 0.82 && jawRatio > 0.88) return 'Round'
-  if (jawRatio > 0.9) return 'Square'
-  if (ratio < 0.76) return 'Oval'
-  return 'Diamond / oval'
-}
-
-function inPolygon(x: number, y: number, polygon: Array<[number, number]>) {
-  let inside = false
-  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-    const [xi, yi] = polygon[i]
-    const [xj, yj] = polygon[j]
-    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / ((yj - yi) || 1e-6) + xi) inside = !inside
-  }
-  return inside
-}
-
-function regionDarkness(data: Uint8ClampedArray, width: number, height: number, polygon: Array<[number, number]>, reference: number) {
-  const xs = polygon.map(([x]) => x)
-  const ys = polygon.map(([, y]) => y)
-  const left = Math.max(2, Math.floor(Math.min(...xs) * width))
-  const right = Math.min(width - 2, Math.ceil(Math.max(...xs) * width))
-  const top = Math.max(2, Math.floor(Math.min(...ys) * height))
-  const bottom = Math.min(height - 2, Math.ceil(Math.max(...ys) * height))
-  let samples = 0
-  let darkTextured = 0
-  for (let y = top; y < bottom; y += 4) {
-    for (let x = left; x < right; x += 4) {
-      if (!inPolygon((x + 0.5) / width, (y + 0.5) / height, polygon)) continue
-      const index = (y * width + x) * 4
-      const luminance = data[index] * 0.299 + data[index + 1] * 0.587 + data[index + 2] * 0.114
-      const rightIndex = index + 4
-      const belowIndex = index + width * 4
-      const neighbor = (data[rightIndex] * 0.299 + data[rightIndex + 1] * 0.587 + data[rightIndex + 2] * 0.114 + data[belowIndex] * 0.299 + data[belowIndex + 1] * 0.587 + data[belowIndex + 2] * 0.114) / 2
-      const localTexture = Math.abs(luminance - neighbor)
-      if (luminance < reference * 0.78 && localTexture > 4) darkTextured++
-      samples++
-    }
-  }
-  return samples ? clampPercent((darkTextured / samples) * 100 * 2.6) : 0
+function sourceDimensions(source: CanvasImageSource) {
+  if (source instanceof HTMLVideoElement) return { width: source.videoWidth, height: source.videoHeight }
+  if (source instanceof HTMLImageElement) return { width: source.naturalWidth, height: source.naturalHeight }
+  if (source instanceof HTMLCanvasElement) return { width: source.width, height: source.height }
+  if (source instanceof ImageBitmap) return { width: source.width, height: source.height }
+  if (typeof VideoFrame !== 'undefined' && source instanceof VideoFrame) return { width: source.displayWidth, height: source.displayHeight }
+  return { width: 0, height: 0 }
 }
 
 function meanLuminance(data: Uint8ClampedArray) {
@@ -116,14 +29,20 @@ function meanLuminance(data: Uint8ClampedArray) {
   return count ? total / count : 0
 }
 
-export async function analyzeImage(source: CanvasImageSource, onProgress?: AnalysisProgress, focus: GroomingFocus = 'general'): Promise<AnalysisResult> {
-  const canvas = document.createElement('canvas')
-  const sourceWidth = source instanceof HTMLVideoElement ? source.videoWidth : source instanceof HTMLImageElement ? source.naturalWidth : (source as HTMLCanvasElement).width
-  const sourceHeight = source instanceof HTMLVideoElement ? source.videoHeight : source instanceof HTMLImageElement ? source.naturalHeight : (source as HTMLCanvasElement).height
+export async function analyzeImage(
+  source: CanvasImageSource,
+  onProgress?: AnalysisProgress,
+  focus: GroomingFocus = 'general',
+  engine?: BrowserScanEngine,
+  angle: ScanAngle = 'front',
+  stabilityScore?: number,
+): Promise<AnalysisResult> {
+  const { width: sourceWidth, height: sourceHeight } = sourceDimensions(source)
   if (!Number.isFinite(sourceWidth) || !Number.isFinite(sourceHeight) || sourceWidth < 1 || sourceHeight < 1) {
     throw new Error('The selected image is not ready for local analysis.')
   }
   const scale = Math.min(1, 768 / Math.max(sourceWidth, sourceHeight))
+  const canvas = document.createElement('canvas')
   canvas.width = Math.max(1, Math.round(sourceWidth * scale))
   canvas.height = Math.max(1, Math.round(sourceHeight * scale))
   const context = canvas.getContext('2d', { willReadFrequently: true })
@@ -132,101 +51,58 @@ export async function analyzeImage(source: CanvasImageSource, onProgress?: Analy
   context.drawImage(source, 0, 0, canvas.width, canvas.height)
   const image = context.getImageData(0, 0, canvas.width, canvas.height)
   const averageLight = meanLuminance(image.data)
-  const lighting: ScanRecord['lighting'] = averageLight < 58 ? 'dim' : averageLight > 205 ? 'bright' : 'good'
   const bitmap = await createImageBitmap(canvas)
-  const landmarks = await detectLandmarks(bitmap, onProgress)
-  onProgress?.('Calculating local image indicators…')
-
-  const faceWidth = distance(point(landmarks, 234), point(landmarks, 454))
-  const faceLength = distance(point(landmarks, 10), point(landmarks, 152))
-  const jawWidth = distance(point(landmarks, 172), point(landmarks, 397))
-  const ratio = faceWidth / Math.max(faceLength, 0.001)
-  const jawRatio = jawWidth / Math.max(faceWidth, 0.001)
-  const centerX = point(landmarks, 1).x
-  const leftHalf = centerX - point(landmarks, 234).x
-  const rightHalf = point(landmarks, 454).x - centerX
-  const symmetry = clampPercent(100 - (Math.abs(leftHalf - rightHalf) / Math.max(faceWidth, 0.001)) * 200)
-
-  const beardIndices = [234, 132, 93, 61, 13, 291, 323, 454, 397, 152, 172]
-  const beardPolygon = beardIndices.map((index) => [point(landmarks, index).x, point(landmarks, index).y] as [number, number])
-  const moustacheIndices = [61, 0, 291, 13, 14]
-  const moustachePolygon = moustacheIndices.map((index) => [point(landmarks, index).x, point(landmarks, index).y] as [number, number])
-  const cheekLuminance = (index: number) => {
-    const x = Math.max(0, Math.min(canvas.width - 1, Math.floor(point(landmarks, index).x * canvas.width)))
-    const y = Math.max(0, Math.min(canvas.height - 1, Math.floor(point(landmarks, index).y * canvas.height)))
-    let total = 0
-    let count = 0
-    for (let offsetY = -2; offsetY <= 2; offsetY++) for (let offsetX = -2; offsetX <= 2; offsetX++) {
-      const px = Math.max(0, Math.min(canvas.width - 1, x + offsetX))
-      const py = Math.max(0, Math.min(canvas.height - 1, y + offsetY))
-      const index = (py * canvas.width + px) * 4
-      total += image.data[index] * 0.299 + image.data[index + 1] * 0.587 + image.data[index + 2] * 0.114
-      count++
-    }
-    return total / count
+  const ownsEngine = !engine
+  const localEngine = engine ?? new BrowserScanEngine(onProgress)
+  let vision
+  try {
+    onProgress?.('Preparing local face and head-hair models…')
+    vision = await localEngine.analyze(bitmap)
+  } finally {
+    if (ownsEngine) localEngine.dispose()
   }
-  const skinReference = (cheekLuminance(123) + cheekLuminance(352)) / 2
-  const beardCoverage = regionDarkness(image.data, canvas.width, canvas.height, beardPolygon, skinReference)
-  const moustacheContrast = regionDarkness(image.data, canvas.width, canvas.height, moustachePolygon, skinReference)
-  const leftCheekIndices = [234, 132, 61, 172]
-  const rightCheekIndices = [454, 323, 291, 397]
-  const chinIndices = [149, 176, 152, 377, 378, 400]
-  const regionPolygon = (indices: number[]) => indices.map((index) => [point(landmarks, index).x, point(landmarks, index).y] as [number, number])
-  const leftCheekCoverage = regionDarkness(image.data, canvas.width, canvas.height, regionPolygon(leftCheekIndices), skinReference)
-  const rightCheekCoverage = regionDarkness(image.data, canvas.width, canvas.height, regionPolygon(rightCheekIndices), skinReference)
-  const chinCoverage = regionDarkness(image.data, canvas.width, canvas.height, regionPolygon(chinIndices), skinReference)
-  const cheekCoverage = clampPercent((leftCheekCoverage + rightCheekCoverage) / 2)
-  const regionalCoverage = [leftCheekCoverage, rightCheekCoverage, chinCoverage]
-  const regionalMean = regionalCoverage.reduce((total, value) => total + value, 0) / regionalCoverage.length
-  const beardPatchiness = clampPercent(Math.sqrt(regionalCoverage.reduce((total, value) => total + (value - regionalMean) ** 2, 0) / regionalCoverage.length))
-  const foreheadIndices = [10, 109, 67, 103, 54, 21, 284, 332, 297, 338]
-  const leftForeheadIndices = [10, 109, 67, 103, 54, 21]
-  const rightForeheadIndices = [10, 338, 297, 332, 284, 251]
-  const leftForeheadContrast = regionDarkness(image.data, canvas.width, canvas.height, regionPolygon(leftForeheadIndices), skinReference)
-  const rightForeheadContrast = regionDarkness(image.data, canvas.width, canvas.height, regionPolygon(rightForeheadIndices), skinReference)
-  const hairlineSymmetry = clampPercent(100 - Math.abs(leftForeheadContrast - rightForeheadContrast))
-  const hairlineContrast = clampPercent((leftForeheadContrast + rightForeheadContrast) / 2)
-  const foreheadExposure = clampPercent(distance(point(landmarks, 10), point(landmarks, 9)) / Math.max(faceLength, 0.001) * 500)
+  onProgress?.('Combining local geometry and segmentation outputs…')
+
+  const landmarks = vision.landmarks
+  const geometry = analyzeFaceGeometry(landmarks)
+  const pose = estimateFacePose(landmarks, vision.facialTransformationMatrix)
+  const quality = evaluateScanQuality({ landmarks, imageData: image, angle, pose, stabilityScore })
+  const facialHair = estimateFacialHairAppearanceProxy(image, landmarks)
+  const headHair = vision.headHairMask
+    ? analyzeHeadHairMask(vision.headHairMask, vision.headHairMaskWidth, vision.headHairMaskHeight, landmarks)
+    : null
   const focusRecommendation: Record<GroomingFocus, string> = {
-    beard: 'Beard focus: compare beard-region estimates only across photos with similar lighting, angle and grooming length.',
-    moustache: 'Moustache focus: use the upper-lip contrast as a visual proxy; it does not identify individual hairs.',
-    forehead: 'Forehead focus: this upper-forehead proxy is not a measured hairline or scalp exposure.',
-    general: 'General focus: use consistent photos to compare visible appearance, not biological growth.',
+    beard: 'Beard focus: compare the same visible face regions under similar light and grooming length.',
+    moustache: 'Moustache focus: the upper-lip value is a texture proxy, not a hair count or segmentation mask.',
+    forehead: 'Hair focus: the model marks visible head hair only; a frontal photo cannot assess the crown or back of the scalp.',
+    general: 'General focus: compare only similarly framed photos; differences can come from light, angle, or camera changes.',
   }
-  const coverageRecommendation = beardCoverage < 28
-    ? 'Try the same angle and lighting over time for a more useful visual comparison.'
-    : beardCoverage < 58
-      ? 'Keep grooming comfortable and consistent; the coverage estimate is an image heuristic, not a growth forecast.'
-      : 'Choose grooming tools and products based on comfort and personal preference.'
-  const recommendations = [focusRecommendation[focus], coverageRecommendation]
+  const recommendations = [focusRecommendation[focus], 'Visual estimates are not calibrated to ground truth and should not be interpreted as biological growth or diagnosis.']
+  const lighting: ScanRecord['lighting'] = quality.factors.lighting >= 50 ? 'good' : averageLight > 128 ? 'bright' : 'dim'
 
   return {
     imageDataUrl: canvas.toDataURL('image/webp', 0.76),
     imageWidth: canvas.width,
     imageHeight: canvas.height,
     landmarks: landmarks.map(({ x, y }) => [Number(x.toFixed(5)), Number(y.toFixed(5))]),
-    regions: {
-      face: [10, 338, 297, 332, 284, 251, 389, 356, 454, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 234, 93, 132, 58],
-      jawline: [234, 172, 136, 150, 149, 176, 152, 377, 378, 397, 454],
-      chin: chinIndices,
-      beard: beardIndices,
-      moustache: moustacheIndices,
-      leftCheek: leftCheekIndices,
-      rightCheek: rightCheekIndices,
-      forehead: foreheadIndices,
-    },
-    faceShape: classifyFaceShape(ratio, jawRatio),
+    regions: geometry.regions,
+    faceShape: geometry.faceShape,
     landmarkCount: landmarks.length,
-    faceRatio: Number(ratio.toFixed(3)),
-    beardCoverage,
-    beardPatchiness,
-    cheekCoverage,
-    moustacheContrast,
-    foreheadExposure,
-    hairlineContrast,
-    hairlineSymmetry,
-    symmetry,
+    faceRatio: geometry.faceRatio,
+    beardCoverage: facialHair.lowerFace,
+    cheekCoverage: Math.round((facialHair.leftCheek + facialHair.rightCheek) / 2),
+    moustacheContrast: facialHair.moustache,
+    symmetry: geometry.symmetry,
     lighting,
     recommendations,
+    analysisVersion: 2,
+    pose,
+    quality,
+    headHair,
+    facialHairEngine: 'image-texture-proxy-only',
+    facialHairAppearance: facialHair,
+    landmarks3d: landmarks.map(({ x, y, z }) => [Number(x.toFixed(5)), Number(y.toFixed(5)), Number(z.toFixed(5))]),
+    facialTransformationMatrix: vision.facialTransformationMatrix,
+    blendshapes: vision.blendshapes,
   }
 }

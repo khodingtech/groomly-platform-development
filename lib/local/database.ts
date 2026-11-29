@@ -1,3 +1,5 @@
+import type { FacePoseEstimate, FacialHairAppearanceProxy, HeadHairAnalysis, ScanCaptureRecord, ScanQualityReport } from '@/lib/scanning/types'
+
 export type GroomingFocus = 'beard' | 'moustache' | 'forehead' | 'general'
 
 export interface ScanRecord {
@@ -12,15 +14,25 @@ export interface ScanRecord {
   landmarkCount: number
   faceRatio: number
   beardCoverage: number
-  beardPatchiness: number
-  cheekCoverage: number
+  beardPatchiness?: number
+  cheekCoverage?: number
   moustacheContrast: number
-  foreheadExposure: number
-  hairlineContrast: number
-  hairlineSymmetry: number
+  foreheadExposure?: number
+  hairlineContrast?: number
+  hairlineSymmetry?: number
   symmetry: number
   lighting: 'good' | 'dim' | 'bright'
   recommendations: string[]
+  analysisVersion?: 2
+  captures?: ScanCaptureRecord[]
+  pose?: FacePoseEstimate
+  quality?: ScanQualityReport
+  headHair?: HeadHairAnalysis | null
+  facialHairEngine?: 'image-texture-proxy-only'
+  facialHairAppearance?: FacialHairAppearanceProxy
+  landmarks3d?: Array<[number, number, number]>
+  facialTransformationMatrix?: number[] | null
+  blendshapes?: Array<[string, number]>
 }
 
 const DB_NAME = 'groomly-local-v1'
