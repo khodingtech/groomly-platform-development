@@ -55,7 +55,7 @@ button, input { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 ::selection { color: #142a22; background: #b5d5c0; }
 .editorial-title { font-family: Georgia, 'Times New Roman', serif; font-weight: 400; }
-.brand-mark { display: inline-grid; width: 2rem; height: 2rem; place-items: center; border-radius: 50%; background: #142a22; color: #f5f3ed; font-family: Georgia, serif; font-size: 1.25rem; font-style: italic; }
+
 .eyebrow { color: #658073; font-size: .68rem; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; }
 .dark .eyebrow { color: #b5d5c0; }
 .button-primary { display: inline-flex; min-height: 2.9rem; align-items: center; justify-content: center; gap: .55rem; border: 1px solid transparent; border-radius: 999px; background: #142a22; padding: 0 1.2rem; color: #fff; font-size: .875rem; font-weight: 600; transition: transform .18s ease, background .18s ease; }

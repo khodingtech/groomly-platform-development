@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react'
 import Link from 'next/link'
+import { BrandLogo } from '@/components/groomly/brand-logo'
 import { usePathname } from 'next/navigation'
 import useSWR from 'swr'
 import { ArrowUpRight, Clock3, ScanFace, Sun, Moon } from 'lucide-react'
@@ -30,7 +31,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-[248px] flex-col border-r border-border bg-card px-5 py-6 lg:flex">
-        <Link href="/" className="flex items-center gap-2.5"><span className="brand-mark">g</span><span className="text-lg font-semibold tracking-tight">groomly<span className="text-[#789a84]">.</span></span></Link>
+        <BrandLogo large />
         <p className="eyebrow mt-12 px-3">Your private journal</p>
         <nav aria-label="Groomly sections" className="mt-3 flex flex-col gap-1">
           {navigation.map(({ href, label, icon: Icon }) => {
@@ -43,7 +44,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
       <div className="min-h-screen lg:pl-[248px]">
         <header className="sticky top-0 z-10 flex h-[68px] items-center justify-between border-b border-border bg-background/95 px-5 backdrop-blur-sm md:px-8">
-          <Link href="/" aria-label="Groomly home" className="flex items-center gap-2.5 lg:hidden"><span className="brand-mark">g</span><span className="font-semibold tracking-tight">groomly.</span></Link>
+          <BrandLogo />
           <p className="hidden text-xs text-muted-foreground lg:block">Your growth. Your routine. Your confidence.</p>
           <div className="ml-auto flex items-center gap-2"><span className="hidden items-center gap-2 rounded-full border border-border px-3 py-1.5 text-[11px] text-muted-foreground sm:inline-flex"><span className="size-1.5 rounded-full bg-[#71937b]" /> Local only</span><button type="button" onClick={toggleTheme} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`} className="focus-ring grid size-10 place-items-center rounded-full border border-border bg-card transition-colors hover:bg-muted">{theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}</button></div>
         </header>
