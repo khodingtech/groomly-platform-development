@@ -10,7 +10,7 @@ export function BrandLogo({ large = false }: { large?: boolean }) {
         width={40}
         height={41}
         sizes="40px"
-        className="h-10 w-10 shrink-0 object-contain"
+        className="h-auto w-10 shrink-0 object-contain"
       />
       <span className={`whitespace-nowrap font-semibold tracking-tight ${large ? 'text-lg' : ''}`}>
         groomly<span className="text-[#789a84]">.</span>
