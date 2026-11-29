@@ -1,5 +1,6 @@
 'use client'
 
+import Image from 'next/image'
 import Link from 'next/link'
 import useSWR from 'swr'
 import { ArrowRight, LockKeyhole, ScanFace } from 'lucide-react'
@@ -31,6 +32,17 @@ export function ScanIntroduction() {
       <div><p className="eyebrow">Groomly · your personal care hub</p><h1 className="editorial-title mt-1 text-3xl leading-tight tracking-tight sm:text-4xl">{profile?.displayName ? `Welcome, ${profile.displayName}.` : 'Care, all in one place.'}</h1><p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">One private workspace for routines, ideas and progress across every part of your personal care.</p></div>
       <Link href="/dashboard/scan" className="button-primary"><ScanFace size={16} /> Open Scan Studio</Link>
     </header>
+
+    <section aria-label="Featured grooming routine" className="relative mb-6 isolate flex min-h-[220px] overflow-hidden rounded-[1.6rem] bg-[#142a22] text-white shadow-[0_22px_64px_-38px_rgba(20,42,34,.65)] sm:min-h-[260px]">
+      <Image src="/images/dashboard-ritual.png" alt="A sunlit grooming vanity with a comb, folded towel, and care products" fill priority sizes="(max-width: 768px) 100vw, 1152px" className="-z-20 object-cover object-[68%_center]" />
+      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-[#142a22]/95 via-[#142a22]/75 to-[#142a22]/10" />
+      <div className="relative z-10 flex max-w-xl flex-col items-start justify-center p-5 sm:p-8">
+        <p className="text-[10px] font-medium uppercase tracking-[.2em] text-white/70">A little care goes a long way</p>
+        <h2 className="editorial-title mt-2 text-3xl leading-tight tracking-[-.04em] sm:text-4xl">Make space for your routine.</h2>
+        <p className="mt-2 max-w-sm text-xs leading-5 text-white/75 sm:text-sm sm:leading-6">Build small rituals that feel good, fit your day, and help you show up as yourself.</p>
+        <Link href="/dashboard/apps/routine" className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-full bg-white px-4 text-xs font-semibold text-[#142a22] transition-colors hover:bg-white/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Explore your routine <ArrowRight size={14} aria-hidden="true" /></Link>
+      </div>
+    </section>
 
     <div className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
       <div className="surface p-3"><p className="eyebrow">Apps</p><p className="mt-1 text-xl font-semibold">17</p><p className="text-[10px] text-muted-foreground">One shared workspace</p></div>
