@@ -4,17 +4,17 @@
 
 ## Product boundaries
 
-Groomly runs as a static Next.js export. It has no account, authentication, API route, database connection, analytics beacon, cloud backup or paid AI service. Scans, settings and recommendations are stored in IndexedDB on the current browser and device. They do not sync and are not recoverable if that browser's site data is cleared. The export action is user-initiated and creates a local JSON download.
+Groomly runs as a static Next.js export. It has no account, authentication, API route, remote database, cloud backup or paid AI service. Scans, settings and recommendations are stored in IndexedDB on the current browser and device. A Vercel Web Analytics component is present for generic site usage; its project-level collection setting is separate from scanning, and the component never receives scan images or vision outputs. They do not sync and are not recoverable if that browser's site data is cleared. The export action is user-initiated and creates a local JSON download.
 
-The first visit requires a connection to download the static app. The root-scoped service worker caches app pages and JS/CSS; the 3.6 MB landmark model and 14 MB WebAssembly binary are fetched lazily on the first analysis and then cached locally. After the app shell and model are cached, repeat visits and scans can work offline, subject to browser storage limits and eviction. Inference uses the browser CPU. No image or scan result is sent to an AI provider or other third party. Camera use is optional, requires an explicit user gesture and browser permission, and its stream is stopped before processing or when leaving the scanner.
+The first visit requires a connection to download the static app. The root-scoped service worker precaches app pages, JS/CSS, the 3.6 MB Face Landmarker model, the 763 KB HairSegmenter model and about 14 MB of bundled WebAssembly at installation. This increases initial download size but avoids runtime model-CDN requests. Scanning can work offline after service-worker installation and caching complete, subject to browser storage limits and eviction. The worker attempts MediaPipe's GPU delegate and falls back to the bundled WASM/CPU path if initialization fails. This is not ONNX Runtime Web or WebGPU; ONNX Runtime was not added because the verified hair model is TFLite and no suitable commercial-use ONNX beard model was verified. No image or scan result is sent to an AI provider or other third party. Camera use is optional, requires an explicit user gesture and browser permission, and the camera track is paused while a still capture is analyzed. Tracks are stopped on completion, cancellation or when leaving the scanner.
 
-The face landmarker is a trained model and returns facial landmarks in a CPU Web Worker. Beard, moustache, cheek and upper-forehead metrics—including a cheek/chin texture-variation patchiness proxy—are experimental image-texture/darkness heuristics on a resized canvas inside landmark-mapped regions, **not** a trained hair-segmentation model. Face shape is a geometric estimate. The upper-forehead contrast/symmetry and forehead-height values are proxies, not verified hairline positions, follicle counts, scalp exposure measurements or proof of growth. These uncalibrated visual scores have low confidence. Results are not medical advice, diagnosis, treatment, or a growth prediction. Avoid using scans to make health decisions.
+The Face Landmarker runs locally in a Web Worker and returns 478 3D landmarks, blendshape scores and a facial transformation matrix. The official MediaPipe HairSegmenter returns a real two-class head-hair/background mask; it is not trained to segment beards or measure the complete scalp. Facial-hair region values are explicit, unvalidated image-texture/darkness proxies, **not** segmentation masks. Face shape and pose are geometric estimates; scan quality scores use transparent but uncalibrated image heuristics. The upper-forehead contrast/symmetry and forehead-height values are proxies, not verified hairline positions, follicle counts, scalp exposure measurements or proof of growth. These uncalibrated visual scores have low confidence. Results are not medical advice, diagnosis, treatment, or a growth prediction. Avoid using scans to make health decisions.
 
 ## Screens
 
 - `/` — concise product introduction
 - `/dashboard` — scan introduction and consent context
-- `/dashboard/scan` — camera or local photo upload, live light check, model loading, local analysis and results
+- `/dashboard/scan` — guided front/left/right captures, live 478-point mesh, camera switching, per-view quality gates, image upload, head-hair masks and local results
 - `/dashboard/progress` — locally persisted scan timeline, month filtering, side-by-side selection, export and deletion
 - `/about`, `/features`, `/privacy`, `/terms` — separate, short information pages
 
@@ -29,7 +29,7 @@ Requirements: Node.js compatible with Next.js 16, npm or pnpm. No `.env` values 
 - `npm run test:e2e` — Playwright browser tests (install the matching Playwright browser in the test environment if it is not already present)
 - `npm run build` — production static export into `out/`
 
-The scanner deliberately uses same-origin assets: `public/models/face_landmarker.task`, `public/models/mediapipe/vision_bundle.mjs`, `public/models/mediapipe/landmark-worker.js`, and the module WebAssembly pair. Model loading is lazy (on the first analysis), CPU-only, and does not assume WebGPU. The upload path downsizes images to a maximum 768-pixel edge before pixel analysis and limits uploads to 20 MB / 40 megapixels. A front-facing camera is preferred; an image upload works when camera access is unavailable.
+The scanner uses same-origin assets only: `public/models/face_landmarker.task`, `public/models/hair_segmentation.tflite`, `public/models/mediapipe/scan-worker.js`, the local MediaPipe runtime and WebAssembly pair. Live face inference is throttled to about 3.5 frames/second at a maximum 512-pixel edge; still captures are resized to a maximum 768-pixel edge and uploads are limited to 20 MB / 40 megapixels. Model instances are created lazily on explicit scan use and disposed when scanning ends. Camera permission is optional; uploads are supported for each of the three views.
 
 ## Deployment
 
@@ -39,14 +39,16 @@ The Next.js build uses `output: 'export'` and `trailingSlash: true`. It creates 
 
 ## Zero-cost audit (direct declared dependencies)
 
-Every listed package is open-source and has no runtime API key, usage fee or subscription requirement. The application sends no scan images externally. Transitive package versions are pinned by the lockfile and should be included in a release's normal software-composition/license review.
+Every listed package is open-source and has no package-level subscription requirement. `@vercel/analytics` is included for optional aggregate site usage; collection is currently off in the Vercel project and, if enabled, consumes the team event allowance. The scanner never sends scan images or derived data externally. Transitive package versions are pinned by the lockfile and should be included in a release's normal software-composition/license review.
 
 | Dependency | Purpose | License | Cost / key / subscription | Sends user images externally? |
 | --- | --- | --- | --- | --- |
 | `next` | Static App Router build | MIT | R0; none | No |
 | `react`, `react-dom` | UI runtime | MIT | R0; none | No |
-| `@mediapipe/tasks-vision` | Face Landmarker / local WASM runtime | Apache-2.0 | R0; none | No |
+| `@mediapipe/tasks-vision` | Local Face Landmarker and Image Segmenter runtime | Apache-2.0 | R0; none | No |
+| `@vercel/analytics` | Optional aggregate site-use component; currently disabled at project level | MIT | No API key; team event allowance applies when enabled | No |
 | Bundled `face_landmarker.task` | 478-point face landmark model | Apache-2.0 | R0; none | No |
+| Bundled `hair_segmentation.tflite` | Head-hair-only Image Segmenter | Apache-2.0 | R0; none | No |
 | `lucide-react` | Icons | ISC | R0; none | No |
 | `swr` | Client-side IndexedDB cache/revalidation | MIT | R0; none | No |
 | `@base-ui/react` | Existing UI primitive dependency | MIT | R0; none | No |
@@ -66,14 +68,26 @@ Every listed package is open-source and has no runtime API key, usage fee or sub
 
 ### License and model provenance
 
-The `@mediapipe/tasks-vision` package and bundled Face Landmarker model are Apache-2.0. The full Apache license is included at `public/models/LICENSE`. Model source: Google's official MediaPipe model bundle at `https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task`. Bundled file SHA-256: `64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff`. No third-party segmentation model is used because a suitable verified hair/beard model was not selected; segmentation is explicitly heuristic.
+The `@mediapipe/tasks-vision` package and both bundled MediaPipe model assets are Apache-2.0; attribution and SHA-256 hashes are recorded in `public/models/NOTICE.txt`, with the full license at `public/models/LICENSE`. Face Landmarker: official Google model bundle, 3.6 MB, SHA-256 `64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff`. HairSegmenter: official Google MediaPipe asset, 763 KB, SHA-256 `d2c940c4fd80edeaf38f5d7387d1b4235ee320ed120080df67c663e749e77633`; its two classes are background and head hair. No beard-specific pretrained weights were bundled because commercial-use rights and validated beard-region accuracy could not be verified. BiSeNet/CelebAMask-HQ face-parsing weights were excluded because dataset-derived commercial-use rights were not established.
+
+## Technical upgrade plan
+
+1. **Local multi-engine base — implemented:** retain MediaPipe Face Landmarker; add its official head-hair-only Image Segmenter model as a separate engine, served and cached locally.
+2. **Guided capture and quality gates — implemented:** collect front/subject-left/subject-right views, draw live mesh, and gate each view on face framing, estimated pose, landmark visibility when available, exposure, sharpness and short-term landmark stability.
+3. **On-device history — implemented:** persist three-view images, 3D landmarks, blendshapes, matrices, quality reports and model masks in IndexedDB; compare only like-for-like front-view image estimates.
+4. **Validated facial-hair engine — future work:** acquire a commercially licensed beard-specific dataset and weights, evaluate across skin tones, facial-hair colours/textures and mobile devices, then replace clearly labelled texture proxies. Until then, no beard segmentation is claimed.
+
+**Known limits:** no physical Android/iOS/Edge device matrix was available in this environment; browser tests validate pipeline mechanics, not demographic accuracy. Quality thresholds and pose extraction are heuristics; occlusion is only gated if the runtime supplies landmark visibility scores. ONNX Runtime/WebGPU was researched but not integrated: the selected pretrained model is TFLite and MediaPipe's GPU delegate plus CPU/WASM fallback is the compatible path. No inference CDN or API is used. Face parsing, dedicated facial-hair segmentation and a representative fairness evaluation set remain unimplemented.
+
+**Manual release checklist:** on Android Chrome (including a lower-powered device), verify front/rear camera switching, upload for all three angles, permission denial/recovery, repeated scans, cancel during processing, and offline scans after the service worker finishes installing. On desktop Chrome and Edge, verify GPU-delegate initialization and forced CPU/WASM fallback. On browsers without WebGPU, confirm scanning still works through MediaPipe's local fallback; this app does not require WebGPU. Record device/browser version, model load time, dropped-frame feel, memory behavior and any false quality rejection. No physical-device results are claimed from this sandbox.
 
 ## Architecture
 
 - Presentation and route shell: `app/`, `components/groomly/`
 - Local persistence: `lib/local/database.ts` (native IndexedDB; `scans` and `settings` object stores)
-- Computer vision: `public/models/mediapipe/landmark-worker.js` runs lazy MediaPipe CPU inference; `lib/vision/analyze.ts` maps landmarks and computes transparent Canvas heuristics
-- Offline cache: root-scoped `public/sw.js` and `public/manifest.webmanifest`; large model/WASM assets cache on first analysis
+- Computer vision: `lib/scanning/engine-client.ts` manages one worker; `public/models/mediapipe/scan-worker.js` serializes MediaPipe inference; `lib/scanning/device-capabilities.ts` chooses a conservative delegate; independent `face-geometry-engine.ts`, `head-hair-engine.ts`, `facial-hair-engine.ts`, `quality.ts` and `comparison-engine.ts` compute their named outputs; `lib/vision/analyze.ts` orchestrates them
+- Local history: `lib/local/database.ts` stores per-view capture data in the existing IndexedDB `scans` store; old records remain readable because new scan fields are optional
+- Offline cache: root-scoped `public/sw.js` precaches both model files and local WASM/runtime assets during service-worker installation
 - Tests: `tests/` and `e2e/`
 
 There are no development seed records: a new browser starts with an honest empty state. The previous Supabase foundation is not referenced by this static application; no Supabase credential is needed by the app.

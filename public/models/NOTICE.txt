@@ -1,5 +1,9 @@
-MediaPipe Tasks Vision and the bundled Face Landmarker model are distributed under the Apache License 2.0. The full license is in LICENSE beside this file.
+MediaPipe Tasks Vision and the bundled MediaPipe models are distributed under the Apache License 2.0. The full license is in LICENSE beside this file.
 
-Official model source: https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task
+Face Landmarker model source: https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task
+Face Landmarker SHA-256: 64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff
 
-This application uses the model only for local face landmark detection. Beard, moustache, cheek and forehead appearance values are experimental Canvas image heuristics and are not outputs of a trained hair-segmentation model.
+Hair segmentation model source: https://storage.googleapis.com/mediapipe-assets/models/hair_segmentation.tflite
+Hair segmentation SHA-256: d2c940c4fd80edeaf38f5d7387d1b4235ee320ed120080df67c663e749e77633
+
+The Face Landmarker provides 478 3D landmarks, optional blendshapes, and a facial transformation matrix. The HairSegmenter model returns a two-class mask for visible head hair and background. It is not a beard, moustache, sideburn, cheek, chin, jawline, or neck segmentation model, and it does not measure the entire scalp from a frontal image. Groomly's facial-hair appearance values remain unvalidated Canvas image-texture proxies.
