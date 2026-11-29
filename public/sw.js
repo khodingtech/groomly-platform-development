@@ -1,6 +1,9 @@
-const CACHE = 'groomly-shell-v8'
-const APP_ROUTES = ['/', '/dashboard/', '/dashboard/scan/', '/dashboard/progress/', '/about/', '/features/', '/privacy/', '/terms/']
+const CACHE = 'groomly-shell-v9'
+const APP_IDS = ['hair', 'beard', 'skin', 'body-care', 'smile-care', 'nail-care', 'scent', 'style-studio', 'style-finder', 'routine', 'groomly-360', 'budget', 'market', 'connect', 'ai', 'academy', 'challenges']
+const APP_ROUTES = ['/', '/dashboard/', '/dashboard/scan/', '/dashboard/progress/', '/dashboard/account/', '/about/', '/features/', '/privacy/', '/terms/', ...APP_IDS.map((id) => `/dashboard/apps/${id}/`)]
+const APP_LOGOS = APP_IDS.flatMap((id) => [`/groomly/apps/${id}.light.svg`, `/groomly/apps/${id}.dark.svg`])
 const LOCAL_FILES = [
+  ...APP_LOGOS,
   '/offline-assets.json',
   '/manifest.webmanifest',
   '/icon.svg',

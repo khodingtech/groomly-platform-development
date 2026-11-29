@@ -7,6 +7,8 @@ import useSWR, { useSWRConfig } from 'swr'
 import { ArrowDownToLine, ArrowRight, CalendarDays, ChevronDown, ImagePlus, ScanFace, ShieldAlert, Trash2 } from 'lucide-react'
 import { clearLocalData, deleteScan, exportScans, getScans, type ScanRecord } from '@/lib/local/database'
 import { compareFrontScans } from '@/lib/scanning/comparison-engine'
+import { getWorkspaceEntries } from '@/lib/local/workspace'
+import { groomlyApps } from '@/lib/groomly/apps'
 
 function LandmarkPhoto({ scan }: { scan: ScanRecord }) {
   const polygon = (name: string) => (scan.regions[name] ?? []).map((index) => scan.landmarks[index]).filter(Boolean).map(([x, y]) => `${x},${y}`).join(' ')
@@ -15,6 +17,7 @@ function LandmarkPhoto({ scan }: { scan: ScanRecord }) {
 
 export function ProgressDashboard() {
   const { data: scans = [], error, isLoading, mutate } = useSWR('groomly-scans', getScans)
+  const { data: workspaceEntries = [] } = useSWR('groomly-workspace', getWorkspaceEntries)
   const { mutate: mutateShared } = useSWRConfig()
   const [selected, setSelected] = useState<string>('')
   const [notice, setNotice] = useState('')
@@ -32,15 +35,14 @@ export function ProgressDashboard() {
   const comparison = first && second ? compareFrontScans(first, second) : null
 
   async function exportData() {
-    if (!scans.length) return
     const blob = await exportScans()
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `groomly-local-scans-${new Date().toISOString().slice(0, 10)}.json`
+    link.download = `groomly-local-archive-${new Date().toISOString().slice(0, 10)}.json`
     link.click()
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-    setNotice('Your local scan archive has been downloaded.')
+    setNotice('Your local profile, workspace entries, scans and preferences were downloaded.')
   }
 
   async function removeOne(id: string) {
@@ -52,19 +54,24 @@ export function ProgressDashboard() {
   }
 
   async function removeAll() {
-    if (!window.confirm('Delete all Groomly scans and local preferences from this browser? This cannot be undone.')) return
+    if (!window.confirm('Delete all local Groomly data from this browser? This includes your profile, routines, notes, budget entries, challenges, scans and preferences. This cannot be undone.')) return
     await clearLocalData()
     await mutate([], { revalidate: false })
     const theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
     await mutateShared('groomly-theme', theme, { revalidate: false })
     await mutateShared('groomly-focus', 'general', { revalidate: false })
+    await Promise.all([
+      mutateShared('groomly-profile', { displayName: '', focusArea: '' }, { revalidate: false }),
+      mutateShared('groomly-workspace', [], { revalidate: false }),
+      ...groomlyApps.map((app) => mutateShared(`groomly-workspace-${app.id}`, [], { revalidate: false })),
+    ])
     document.documentElement.classList.toggle('dark', theme === 'dark')
     setSelected('')
     setNotice('All local Groomly data has been deleted.')
   }
 
   return <section>
-    <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="eyebrow">Your own record</p><h1 className="editorial-title mt-2 text-4xl tracking-tight md:text-5xl">Progress journal.</h1><p className="mt-2 max-w-lg text-sm leading-6 text-muted-foreground">A visual archive saved only in this browser. Compare scans in similar conditions.</p></div><Link href="/dashboard/scan" className="button-primary"><ScanFace size={16} /> New scan</Link></div>
+    <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="eyebrow">Your own record</p><h1 className="editorial-title mt-2 text-4xl tracking-tight md:text-5xl">Progress journal.</h1><p className="mt-2 max-w-lg text-sm leading-6 text-muted-foreground">Your local visual journal. Compare scans in similar conditions; export includes your workspace and profile too.</p></div><Link href="/dashboard/scan" className="button-primary"><ScanFace size={16} /> New scan</Link></div>
     <div className="mt-6 grid gap-5 xl:grid-cols-[1.2fr_.8fr]">
       <div className="surface p-4 sm:p-5">
         <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="eyebrow">Visual comparison</p><p className="mt-1 text-xs text-muted-foreground">Side by side · no verified growth measurement</p></div><div className="flex items-center gap-2"><label htmlFor="scan-month" className="text-[10px] text-muted-foreground">Month</label><input id="scan-month" type="month" value={filterMonth} onChange={(event) => setFilterMonth(event.target.value)} className="min-h-10 rounded-full border border-border bg-background px-3 text-xs" />{filterMonth && <button type="button" onClick={() => setFilterMonth('')} className="min-h-10 px-2 text-xs text-muted-foreground underline">All dates</button>}</div></div>
@@ -73,7 +80,7 @@ export function ProgressDashboard() {
           {comparison && <div className="sm:col-span-2 rounded-xl bg-muted/60 px-3 py-2 text-xs text-muted-foreground"><p>Lower-face texture-proxy difference: {Math.round(comparison.textureProxyDifference)} points. {comparison.qualityComparable ? 'Both front views passed the local quality gate.' : 'Comparable quality reports are unavailable for one or both views.'}</p>{comparison.headHairMaskAreaDifference !== null && <p className="mt-1">Head-hair mask area changed by {Math.round(comparison.headHairMaskAreaDifference)} image points; this is not scalp coverage.</p>}<p className="mt-1">{comparison.warnings.join(' ')}</p></div>}
         </div> : null}
       </div>
-      <div className="surface flex flex-col p-4 sm:p-5"><div className="flex items-center justify-between"><div><p className="eyebrow">Local archive</p><p className="mt-1 text-xs text-muted-foreground">{scans.length} {scans.length === 1 ? 'saved scan' : 'saved scans'}</p></div><button type="button" onClick={exportData} disabled={!scans.length} className="button-secondary min-h-9 px-3 text-xs disabled:opacity-40"><ArrowDownToLine size={14} /> Export</button></div>
+      <div className="surface flex flex-col p-4 sm:p-5"><div className="flex items-center justify-between"><div><p className="eyebrow">Local archive</p><p className="mt-1 text-xs text-muted-foreground">{scans.length} scans · {workspaceEntries.length} workspace entries</p></div><button type="button" onClick={exportData} className="button-secondary min-h-9 px-3 text-xs"><ArrowDownToLine size={14} /> Export all data</button></div>
         {notice && <p role="status" className="mt-3 rounded-lg bg-secondary px-3 py-2 text-xs">{notice}</p>}
         {scans.length > 0 && <div className="mt-4 max-h-[440px] overflow-auto pr-1">{filtered.length ? filtered.map((scan) => <div key={scan.id} className="flex items-center gap-3 border-t border-border py-3 first:border-0"><Image src={scan.imageDataUrl} alt="" width={48} height={48} unoptimized className="size-12 shrink-0 rounded-lg object-cover"/><div className="min-w-0 flex-1"><p className="truncate text-xs font-medium">{new Date(scan.createdAt).toLocaleString()}</p><p className="mt-1 text-[10px] text-muted-foreground">{scan.faceShape} geometry · {Math.round(scan.beardCoverage)}% texture proxy</p></div><button type="button" onClick={() => void removeOne(scan.id)} aria-label={`Delete scan from ${new Date(scan.createdAt).toLocaleDateString()}`} className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"><Trash2 size={15} /></button></div>) : <p role="status" className="border-t border-border py-5 text-xs text-muted-foreground">No scans are saved for this month.</p>}</div>}
         <div className="mt-auto border-t border-border pt-4"><p className="flex items-start gap-2 text-[10px] leading-4 text-muted-foreground"><ShieldAlert size={14} className="mt-0.5 shrink-0"/> Data is stored only in this browser. It is not backed up and may be removed by browser settings.</p><button type="button" onClick={() => void removeAll()} className="mt-3 inline-flex min-h-9 items-center gap-1.5 text-xs text-[#a74b32] hover:underline"><Trash2 size={13} /> Delete all local data</button></div>
