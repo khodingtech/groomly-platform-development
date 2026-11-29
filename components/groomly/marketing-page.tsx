@@ -8,7 +8,7 @@ export function MarketingPage() {
     <main className="min-h-screen bg-background text-foreground">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5 md:px-8">
         <BrandLogo large />
-        <nav aria-label="Main navigation" className="hidden items-center gap-7 text-sm text-muted-foreground sm:flex"><Link href="/features">How it works</Link><Link href="/about">About</Link><Link href="/privacy">Privacy</Link></nav>
+        <nav aria-label="Main navigation" className="hidden items-center gap-7 text-sm text-muted-foreground sm:flex"><Link href="/features">How it works</Link><Link href="/about">About</Link><Link href="/privacy">Privacy</Link><Link href="/auth/login">Sign in</Link></nav>
         <Link href="/dashboard" className="button-primary">Open Groomly <ArrowRight size={15} aria-hidden="true" /></Link>
       </header>
       <section className="mx-auto grid min-h-[calc(100svh-80px)] max-w-6xl items-center gap-10 px-5 pb-12 pt-5 md:grid-cols-[1.02fr_.98fr] md:px-8 md:pb-16">

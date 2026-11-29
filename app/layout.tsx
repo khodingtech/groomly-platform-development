@@ -5,7 +5,7 @@ import { Analytics } from '@vercel/analytics/next'
 
 export const metadata: Metadata = {
   title: { default: 'Groomly — Your growth. Your routine. Your confidence.', template: '%s | Groomly' },
-  description: 'A private, browser-first grooming journal for facial hair and hair care. Local scan analysis, personal progress history, and no account required.',
+  description: 'A private, browser-first grooming journal for facial hair and hair care. Sign in securely while scans, photos, and progress history stay on your device.',
   applicationName: 'Groomly',
   manifest: '/manifest.webmanifest',
   icons: {

@@ -3,19 +3,23 @@
 import { useEffect } from 'react'
 import Link from 'next/link'
 import { BrandLogo } from '@/components/groomly/brand-logo'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import useSWR from 'swr'
-import { ArrowUpRight, ChartNoAxesColumnIncreasing, House, ScanFace, Sun, Moon } from 'lucide-react'
+import { ArrowUpRight, BookOpen, ChartNoAxesColumnIncreasing, House, LogOut, ScanFace, Sun, Moon, UserRound } from 'lucide-react'
 import { getTheme, setTheme } from '@/lib/local/database'
+import { createClient } from '@/lib/supabase/client'
 
 const navigation = [
   { href: '/dashboard', label: 'Home', icon: House },
   { href: '/dashboard/scan', label: 'Scan', icon: ScanFace },
+  { href: '/dashboard/growth-guide', label: 'Guide', icon: BookOpen },
   { href: '/dashboard/progress', label: 'Journal', icon: ChartNoAxesColumnIncreasing },
+  { href: '/dashboard/account', label: 'Account', icon: UserRound },
 ]
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
+  const router = useRouter()
   const isScanner = pathname.startsWith('/dashboard/scan')
   const { data: theme = 'light', mutate } = useSWR('groomly-theme', getTheme)
 
@@ -29,11 +33,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     await mutate(nextTheme, { revalidate: false })
   }
 
+  async function signOut() {
+    await createClient().auth.signOut()
+    router.replace('/auth/login')
+  }
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-[248px] flex-col border-r border-border bg-card px-5 py-6 lg:flex">
         <BrandLogo large />
-        <p className="eyebrow mt-12 px-3">Your private journal</p>
+        <p className="eyebrow mt-12 px-3">Your Groomly apps</p>
         <nav aria-label="Groomly sections" className="mt-3 flex flex-col gap-1">
           {navigation.map(({ href, label, icon: Icon }) => {
             const active = href === '/dashboard' ? pathname === href : pathname.startsWith(href)
@@ -47,11 +56,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <header className="sticky top-0 z-10 flex h-14 items-center justify-between border-b border-border bg-background/95 px-4 backdrop-blur-sm md:px-8">
           <BrandLogo />
           <p className="hidden text-xs text-muted-foreground lg:block">Your growth. Your routine. Your confidence.</p>
-          <div className="ml-auto flex items-center gap-2"><span className="hidden items-center gap-2 rounded-full border border-border px-3 py-1.5 text-[11px] text-muted-foreground sm:inline-flex"><span className="size-1.5 rounded-full bg-[#71937b]" /> Local only</span><button type="button" onClick={toggleTheme} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`} className="focus-ring grid size-10 place-items-center rounded-full border border-border bg-card transition-colors hover:bg-muted">{theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}</button></div>
+          <div className="ml-auto flex items-center gap-2"><span className="hidden items-center gap-2 rounded-full border border-border px-3 py-1.5 text-[11px] text-muted-foreground sm:inline-flex"><span className="size-1.5 rounded-full bg-[#71937b]" /> Local only</span><button type="button" onClick={signOut} aria-label="Sign out of Groomly" title="Sign out" className="focus-ring grid size-10 place-items-center rounded-full border border-border bg-card transition-colors hover:bg-muted"><LogOut size={16} /></button><button type="button" onClick={toggleTheme} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`} className="focus-ring grid size-10 place-items-center rounded-full border border-border bg-card transition-colors hover:bg-muted">{theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}</button></div>
         </header>
         <main className={`mx-auto h-[calc(100dvh-123px)] w-full max-w-6xl overflow-y-auto overscroll-contain sm:px-6 md:pt-8 lg:h-auto lg:overflow-visible lg:px-10 lg:pb-12 ${isScanner ? 'px-3 pt-2 pb-3' : 'px-4 pt-4 pb-3'}`}>{children}</main>
       </div>
-      <nav aria-label="Main app navigation" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 items-center border-t border-border bg-card/95 px-5 pb-[max(.45rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur lg:hidden">
+      <nav aria-label="Main app navigation" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 items-center border-t border-border bg-card/95 px-3 pb-[max(.45rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur lg:hidden">
         {navigation.map(({ href, label, icon: Icon }) => {
           const active = href === '/dashboard' ? pathname === href : pathname.startsWith(href)
           const isScanTab = href === '/dashboard/scan'
