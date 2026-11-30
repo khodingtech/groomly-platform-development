@@ -1,9 +1,12 @@
-const DB_NAME = 'groomly-local-v1'
-const DB_VERSION = 2
-const WORKSPACE_STORE = 'workspace'
+import { getActiveLocalProfileId, openGroomlyDatabase, withGroomlyStore } from '@/lib/local/database'
+import { normalizeGroomlyAppId } from '@/lib/groomly/apps'
+
+const WORKSPACE_STORE = 'workspaceRecords'
+export type WorkspaceEntryType = 'expense' | 'monthly-target' | 'product' | 'provider' | 'learning-video'
 
 export type WorkspaceEntry = {
   id: string
+  profileId?: string
   appId: string
   title: string
   detail: string
@@ -14,7 +17,10 @@ export type WorkspaceEntry = {
   period?: string
   cadence?: 'daily' | 'weekly' | 'monthly' | 'once'
   checkIns?: number
-  entryType?: 'expense' | 'monthly-target'
+  entryType?: WorkspaceEntryType
+  resourceUrl?: string
+  resourceCategory?: string
+  selfRating?: number
 }
 
 export function isEntryCurrent(entry: WorkspaceEntry, now = new Date()): boolean {
@@ -32,76 +38,51 @@ export function isEntryCurrent(entry: WorkspaceEntry, now = new Date()): boolean
   return weekStart(updated) === weekStart(now)
 }
 
-function openWorkspaceDatabase(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    if (typeof indexedDB === 'undefined') {
-      reject(new Error('This browser does not support local Groomly storage.'))
-      return
-    }
-    const request = indexedDB.open(DB_NAME, DB_VERSION)
-    request.onupgradeneeded = () => {
-      if (!request.result.objectStoreNames.contains('scans')) request.result.createObjectStore('scans', { keyPath: 'id' })
-      if (!request.result.objectStoreNames.contains('settings')) request.result.createObjectStore('settings', { keyPath: 'key' })
-      if (!request.result.objectStoreNames.contains(WORKSPACE_STORE)) request.result.createObjectStore(WORKSPACE_STORE, { keyPath: 'id' })
-    }
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error ?? new Error('Could not open local workspace.'))
-  })
-}
-
 export async function getWorkspaceEntries(appId?: string): Promise<WorkspaceEntry[]> {
-  const database = await openWorkspaceDatabase()
-  try {
-    const entries = await new Promise<WorkspaceEntry[]>((resolve, reject) => {
-      const request = database.transaction(WORKSPACE_STORE, 'readonly').objectStore(WORKSPACE_STORE).getAll()
-      request.onsuccess = () => resolve(request.result as WorkspaceEntry[])
-      request.onerror = () => reject(request.error ?? new Error('Could not read local workspace.'))
-    })
-    return entries.filter((entry) => !appId || entry.appId === appId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-  } finally {
-    database.close()
-  }
+  const profileId = await getActiveLocalProfileId()
+  const entries = await withGroomlyStore<WorkspaceEntry[]>(WORKSPACE_STORE, 'readonly', (store) => store.index('profileId').getAll(profileId))
+  const canonicalAppId = appId ? normalizeGroomlyAppId(appId) : null
+  return entries
+    .filter((entry) => !appId || (canonicalAppId ? entry.appId === canonicalAppId : entry.appId === appId))
+    .map((entry) => { const visibleEntry = { ...entry }; delete visibleEntry.profileId; return visibleEntry })
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 }
 
 export async function saveWorkspaceEntry(entry: WorkspaceEntry): Promise<void> {
-  const database = await openWorkspaceDatabase()
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const transaction = database.transaction(WORKSPACE_STORE, 'readwrite')
-      transaction.objectStore(WORKSPACE_STORE).put(entry)
-      transaction.oncomplete = () => resolve()
-      transaction.onerror = () => reject(transaction.error ?? new Error('Could not save to local workspace.'))
-      transaction.onabort = () => reject(transaction.error ?? new Error('Local save was cancelled.'))
-    })
-  } finally {
-    database.close()
+  const profileId = await getActiveLocalProfileId()
+  const appId = normalizeGroomlyAppId(entry.appId)
+  const title = entry.title.trim().slice(0, 100)
+  const detail = entry.detail.trim().slice(0, 2_000)
+  if (!appId) throw new Error('Choose one of the five Groomly apps.')
+  if (!title) throw new Error('Add a short name before saving.')
+  if (entry.amount !== undefined && (!Number.isFinite(entry.amount) || entry.amount < 0 || Math.round(entry.amount * 100) !== entry.amount * 100)) {
+    throw new Error('Enter a valid amount with no more than two decimal places.')
   }
+  if (entry.selfRating !== undefined && (!Number.isInteger(entry.selfRating) || entry.selfRating < 1 || entry.selfRating > 5)) {
+    throw new Error('Self-rating must be between one and five.')
+  }
+  await withGroomlyStore<IDBValidKey>(WORKSPACE_STORE, 'readwrite', (store) => store.put({ ...entry, appId, profileId, title, detail }))
 }
 
 export async function deleteWorkspaceEntry(id: string): Promise<void> {
-  const database = await openWorkspaceDatabase()
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const transaction = database.transaction(WORKSPACE_STORE, 'readwrite')
-      transaction.objectStore(WORKSPACE_STORE).delete(id)
-      transaction.oncomplete = () => resolve()
-      transaction.onerror = () => reject(transaction.error ?? new Error('Could not delete this local entry.'))
-    })
-  } finally {
-    database.close()
-  }
+  const profileId = await getActiveLocalProfileId()
+  await withGroomlyStore<undefined>(WORKSPACE_STORE, 'readwrite', (store) => store.delete([profileId, id]))
 }
 
 export async function clearWorkspaceEntries(): Promise<void> {
-  const database = await openWorkspaceDatabase()
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const transaction = database.transaction(WORKSPACE_STORE, 'readwrite')
-      transaction.objectStore(WORKSPACE_STORE).clear()
-      transaction.oncomplete = () => resolve()
-      transaction.onerror = () => reject(transaction.error ?? new Error('Could not clear local workspace.'))
-    })
-  } finally {
-    database.close()
-  }
+  const database = await openGroomlyDatabase()
+  const profileId = await getActiveLocalProfileId()
+  await new Promise<void>((resolve, reject) => {
+    const transaction = database.transaction(WORKSPACE_STORE, 'readwrite')
+    const request = transaction.objectStore(WORKSPACE_STORE).index('profileId').openCursor(IDBKeyRange.only(profileId))
+    request.onsuccess = () => {
+      const cursor = request.result
+      if (!cursor) return
+      cursor.delete()
+      cursor.continue()
+    }
+    transaction.oncomplete = () => { database.close(); resolve() }
+    transaction.onerror = () => { database.close(); reject(transaction.error ?? new Error('Could not clear local workspace.')) }
+    transaction.onabort = () => { database.close(); reject(transaction.error ?? new Error('Could not clear local workspace.')) }
+  })
 }

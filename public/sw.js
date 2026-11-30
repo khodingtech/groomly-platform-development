@@ -1,7 +1,9 @@
-const CACHE = 'groomly-shell-v9'
-const APP_IDS = ['hair', 'beard', 'skin', 'body-care', 'smile-care', 'nail-care', 'scent', 'style-studio', 'style-finder', 'routine', 'groomly-360', 'budget', 'market', 'connect', 'ai', 'academy', 'challenges']
-const APP_ROUTES = ['/', '/dashboard/', '/dashboard/scan/', '/dashboard/progress/', '/dashboard/account/', '/about/', '/features/', '/privacy/', '/terms/', ...APP_IDS.map((id) => `/dashboard/apps/${id}/`)]
-const APP_LOGOS = APP_IDS.flatMap((id) => [`/groomly/apps/${id}.light.svg`, `/groomly/apps/${id}.dark.svg`])
+const CACHE = 'groomly-shell-v10'
+const APP_IDS = ['intelligence', 'studio', 'care', 'market', 'connect']
+const LEGACY_APP_IDS = ['hair', 'beard', 'skin', 'body-care', 'smile-care', 'nail-care', 'scent', 'style-studio', 'style-finder', 'routine', 'groomly-360', 'budget', 'market', 'connect', 'ai', 'academy', 'challenges']
+const APP_ICON_IDS = ['groomly-360', 'style-studio', 'routine', 'market', 'connect']
+const APP_ROUTES = ['/', '/dashboard/', '/dashboard/scan/', '/dashboard/progress/', '/dashboard/account/', '/about/', '/features/', '/privacy/', '/terms/', ...new Set([...APP_IDS, ...LEGACY_APP_IDS])].map((id) => ['/', '/dashboard/', '/dashboard/scan/', '/dashboard/progress/', '/dashboard/account/', '/about/', '/features/', '/privacy/', '/terms/'].includes(id) ? id : `/dashboard/apps/${id}/`)
+const APP_LOGOS = APP_ICON_IDS.flatMap((id) => [`/groomly/apps/${id}.light.svg`, `/groomly/apps/${id}.dark.svg`])
 const LOCAL_FILES = [
   ...APP_LOGOS,
   '/offline-assets.json',

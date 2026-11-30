@@ -1,5 +1,5 @@
-import { AuthPage } from '@/components/groomly/auth-page'
+import { redirect } from 'next/navigation'
 
-export default function LoginPage() {
-  return <AuthPage mode="login" />
+export default function LegacyLoginPage() {
+  redirect('/dashboard')
 }

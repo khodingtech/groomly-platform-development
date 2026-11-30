@@ -1,33 +1,99 @@
+export type GroomlyAppId = 'intelligence' | 'studio' | 'care' | 'market' | 'connect'
+
 export type GroomlyApp = {
-  id: string
+  id: GroomlyAppId
+  iconId: string
   name: string
   tagline: string
   description: string
-  status: 'ready' | 'limited' | 'planned'
   group: string
-  kind: 'tracker' | 'routine' | 'dashboard' | 'budget' | 'catalog' | 'directory' | 'assistant' | 'learning' | 'challenge' | 'profile'
-  prompt: string
-  accent: string
+  accent: 'sage' | 'forest' | 'clay'
+  features: string[]
 }
 
 export const groomlyApps: GroomlyApp[] = [
-  { id: 'hair', name: 'Hair Intelligence', tagline: 'Care for your hair, your way.', description: 'Build a hair profile, plan wash days and record the products and styles that work for you.', status: 'ready', group: 'Personal care', kind: 'tracker', prompt: 'Add a hair note, product, routine step or style idea', accent: 'sage' },
-  { id: 'beard', name: 'Beard Intelligence', tagline: 'A considered beard routine.', description: 'Keep beard-care notes, trimming plans and style ideas together. Growth observations are journal entries, not measurements.', status: 'ready', group: 'Personal care', kind: 'tracker', prompt: 'Add a beard-care note, trim plan or style idea', accent: 'forest' },
-  { id: 'skin', name: 'Skin Intelligence', tagline: 'A routine that respects your skin.', description: 'Record products, ingredients to look up and AM or PM routine steps. Groomly does not diagnose skin conditions.', status: 'ready', group: 'Personal care', kind: 'tracker', prompt: 'Add a skincare product, ingredient note or routine step', accent: 'clay' },
-  { id: 'body-care', name: 'Body Care', tagline: 'Everyday care, made consistent.', description: 'Save body-care and hygiene habits in one private, device-local list.', status: 'ready', group: 'Personal care', kind: 'routine', prompt: 'Add a body-care routine step', accent: 'sage' },
-  { id: 'smile-care', name: 'Smile Care', tagline: 'Make the small habits stick.', description: 'Track brushing, flossing and dental-care reminders. Educational only; not a dental assessment.', status: 'ready', group: 'Personal care', kind: 'routine', prompt: 'Add a smile-care reminder or routine step', accent: 'clay' },
-  { id: 'nail-care', name: 'Nail Care', tagline: 'Thoughtful care, from tip to toe.', description: 'Keep nail-maintenance notes and manicure or pedicure ideas together.', status: 'ready', group: 'Personal care', kind: 'tracker', prompt: 'Add a nail-care note or manicure idea', accent: 'sage' },
-  { id: 'scent', name: 'Scent Intelligence', tagline: 'Remember the scents you love.', description: 'Build a personal fragrance wardrobe with notes you choose to save.', status: 'ready', group: 'Personal care', kind: 'tracker', prompt: 'Add a fragrance to your collection', accent: 'forest' },
-  { id: 'style-studio', name: 'Style Studio', tagline: 'Make more of what you own.', description: 'Save wardrobe pieces and outfit ideas for easier planning.', status: 'ready', group: 'Style & discovery', kind: 'tracker', prompt: 'Add a wardrobe piece or outfit idea', accent: 'clay' },
-  { id: 'style-finder', name: 'Style Finder', tagline: 'Keep inspiration close.', description: 'Save hairstyle, beard, nail and fashion references as notes. No image search service is connected.', status: 'limited', group: 'Style & discovery', kind: 'tracker', prompt: 'Describe a style reference to remember', accent: 'forest' },
-  { id: 'routine', name: 'Groomly Routine', tagline: 'A rhythm for the things you do.', description: 'Create and check off daily, weekly and monthly grooming habits.', status: 'ready', group: 'Your Groomly', kind: 'routine', prompt: 'Add a routine step', accent: 'sage' },
-  { id: 'groomly-360', name: 'Groomly 360', tagline: 'Your personal-care overview.', description: 'See local activity, routines and goals across your Groomly workspace.', status: 'ready', group: 'Your Groomly', kind: 'dashboard', prompt: 'Add a goal or check-in note', accent: 'forest' },
-  { id: 'budget', name: 'Groomly Budget', tagline: 'Care with a clear budget.', description: 'Record grooming expenses in ZAR and compare spending with your monthly target.', status: 'ready', group: 'Your Groomly', kind: 'budget', prompt: 'Expense description', accent: 'clay' },
-  { id: 'market', name: 'Groomly Market', tagline: 'A place to compare, when connected.', description: 'Product discovery and live prices are not connected yet. Add personal wish-list notes; no products or prices are fabricated.', status: 'limited', group: 'Discover', kind: 'catalog', prompt: 'Add a product to your private wish list', accent: 'sage' },
-  { id: 'connect', name: 'Groomly Connect', tagline: 'Find your next grooming professional.', description: 'Provider discovery is not connected yet. This space stores your own notes only; no providers are listed or implied.', status: 'limited', group: 'Discover', kind: 'directory', prompt: 'Add a note about a provider you are looking for', accent: 'clay' },
-  { id: 'ai', name: 'Groomly AI', tagline: 'A thoughtful companion for your routine.', description: 'No AI service is connected. Review a transparent summary of your own local entries; it is not generated advice.', status: 'limited', group: 'Discover', kind: 'assistant', prompt: 'Ask about your saved Groomly notes', accent: 'forest' },
-  { id: 'academy', name: 'Groomly Academy', tagline: 'Learn the why behind the routine.', description: 'Browse concise, general grooming education. Content is informational, not medical advice.', status: 'limited', group: 'Discover', kind: 'learning', prompt: 'Search learning topics', accent: 'sage' },
-  { id: 'challenges', name: 'Groomly Challenges', tagline: 'Small commitments, kept your way.', description: 'Start a 7, 30, 60 or 90-day personal-care challenge and record check-ins locally.', status: 'ready', group: 'Discover', kind: 'challenge', prompt: 'Name your personal challenge', accent: 'clay' },
+  {
+    id: 'intelligence',
+    iconId: 'groomly-360',
+    name: 'Groomly Intelligence',
+    tagline: 'Understand your personal-care baseline.',
+    description: 'On-device face landmarks, visible head-hair segmentation, careful appearance notes and a private progress journal. Scan outputs are estimates, not diagnoses or verified growth measurements.',
+    group: 'Your five Groomly apps',
+    accent: 'forest',
+    features: ['On-device face and hair analysis', 'Skin, hair and beard notes', 'Visual progress journal'],
+  },
+  {
+    id: 'studio',
+    iconId: 'style-studio',
+    name: 'Groomly Studio',
+    tagline: 'Collect ideas for your next look.',
+    description: 'Keep hairstyle and beard references, personal appearance notes and inspiration together. Virtual try-on is not available until a validated preview model is connected.',
+    group: 'Your five Groomly apps',
+    accent: 'clay',
+    features: ['Hair and beard inspiration board', 'Personal style notes', 'Reference links'],
+  },
+  {
+    id: 'care',
+    iconId: 'routine',
+    name: 'Groomly Care',
+    tagline: 'Build care into your own rhythm.',
+    description: 'Create repeatable routines, self-reported 7/30/60/90-day programmes, educational guides and a personal library of YouTube learning videos.',
+    group: 'Your five Groomly apps',
+    accent: 'sage',
+    features: ['Routine check-ins and programmes', 'Growth Academy guides', 'Saved YouTube learning videos'],
+  },
+  {
+    id: 'market',
+    iconId: 'market',
+    name: 'Groomly Market',
+    tagline: 'Make thoughtful choices with your own numbers.',
+    description: 'Compare products you enter, record your own prices and reviews, and set a grooming budget. No unverified catalogues, retailer inventory or price claims are shown.',
+    group: 'Your five Groomly apps',
+    accent: 'sage',
+    features: ['Personal product comparisons', 'User-entered prices and reviews', 'Budget tracking'],
+  },
+  {
+    id: 'connect',
+    iconId: 'connect',
+    name: 'Groomly Connect',
+    tagline: 'Keep your grooming connections in one place.',
+    description: 'Maintain a device-local professional directory and private progress notes. Public profiles, discussions, sharing and multi-person challenges need a shared service and are not enabled in local-only mode.',
+    group: 'Your five Groomly apps',
+    accent: 'clay',
+    features: ['User-managed professional directory', 'Private progress notes', 'Exportable personal records'],
+  },
 ]
 
-export const getGroomlyApp = (id: string) => groomlyApps.find((app) => app.id === id)
+const legacyAppIds: Record<string, GroomlyAppId> = {
+  hair: 'intelligence',
+  beard: 'intelligence',
+  skin: 'intelligence',
+  'body-care': 'care',
+  'smile-care': 'care',
+  'nail-care': 'care',
+  scent: 'studio',
+  'style-studio': 'studio',
+  'style-finder': 'studio',
+  routine: 'care',
+  academy: 'care',
+  challenges: 'care',
+  budget: 'market',
+  market: 'market',
+  connect: 'connect',
+  ai: 'intelligence',
+  'groomly-360': 'intelligence',
+}
+
+export function getLegacyGroomlyAppIds(): string[] {
+  return Object.keys(legacyAppIds)
+}
+
+export function normalizeGroomlyAppId(id: string): GroomlyAppId | null {
+  if (id in legacyAppIds) return legacyAppIds[id]
+  return groomlyApps.some((app) => app.id === id) ? (id as GroomlyAppId) : null
+}
+
+export function getGroomlyApp(id: string): GroomlyApp | undefined {
+  const canonicalId = normalizeGroomlyAppId(id)
+  return canonicalId ? groomlyApps.find((app) => app.id === canonicalId) : undefined
+}
