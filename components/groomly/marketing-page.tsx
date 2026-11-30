@@ -8,14 +8,14 @@ export function MarketingPage() {
     <main className="min-h-screen bg-background text-foreground">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5 md:px-8">
         <BrandLogo large />
-        <nav aria-label="Main navigation" className="hidden items-center gap-7 text-sm text-muted-foreground sm:flex"><Link href="/features">How it works</Link><Link href="/about">About</Link><Link href="/privacy">Privacy</Link><Link href="/auth/login">Sign in</Link></nav>
+        <nav aria-label="Main navigation" className="hidden items-center gap-7 text-sm text-muted-foreground sm:flex"><Link href="/features">How it works</Link><Link href="/about">About</Link><Link href="/privacy">Privacy</Link><Link href="/dashboard/account">Local workspace</Link></nav>
         <Link href="/dashboard" className="button-primary">Open Groomly <ArrowRight size={15} aria-hidden="true" /></Link>
       </header>
       <section className="mx-auto grid min-h-[calc(100svh-80px)] max-w-6xl items-center gap-10 px-5 pb-12 pt-5 md:grid-cols-[1.02fr_.98fr] md:px-8 md:pb-16">
         <div className="relative z-10 py-5 md:py-12">
           <p className="eyebrow">Your growth. Your routine. Your confidence.</p>
           <h1 className="editorial-title mt-5 max-w-xl text-[clamp(3.35rem,8.5vw,6.5rem)] leading-[.93] tracking-[-.065em]">Your care,<br /><em>all in one place.</em></h1>
-          <p className="mt-6 max-w-md text-base leading-7 text-muted-foreground">Explore 17 connected grooming apps for care routines, personal style, progress, budgeting and learning. Your workspace is designed to stay on this device.</p>
+          <p className="mt-6 max-w-md text-base leading-7 text-muted-foreground">Explore five connected Groomly apps for appearance insights, personal style, care routines, thoughtful shopping and your own professional notes. Your workspace stays on this device.</p>
           <div className="mt-8 flex flex-wrap gap-3"><Link href="/dashboard" className="button-primary">Explore Groomly <ArrowRight size={15} aria-hidden="true" /></Link><Link href="/features" className="button-secondary">See how it works</Link></div>
           <div className="mt-10 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground"><span className="inline-flex items-center gap-2"><ShieldCheck size={15} /> Local-first by design</span><span>Free to use</span></div>
         </div>
@@ -26,7 +26,7 @@ export function MarketingPage() {
       </section>
       <section className="border-t border-border bg-card">
         <div className="mx-auto grid max-w-6xl gap-8 px-5 py-9 sm:grid-cols-3 md:px-8">
-          {[['01', '17 focused apps', 'Care, routines, style, budgeting and learning share one workspace.'], ['02', 'Built for your own pace', 'Save routines, ideas and check-ins without a required paid service.'], ['03', 'Keep it yours', 'Workspace entries and scans stay in this browser until you export or delete them.']].map(([number, title, description], index) => {
+          {[['01', 'Five integrated apps', 'Intelligence, Studio, Care, Market and Connect share one workspace.'], ['02', 'Built for your own pace', 'Save routines, ideas and check-ins without a required paid service.'], ['03', 'Keep it yours', 'Workspace entries and scans stay in this browser until you export or delete them.']].map(([number, title, description], index) => {
             const Icon = [ScanFace, Sparkles, ShieldCheck][index]
             return <div key={number} className="flex gap-4"><span className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary text-primary"><Icon size={18} /></span><div><p className="text-[10px] tracking-[.16em] text-muted-foreground">{number}</p><h2 className="mt-1 text-sm font-semibold">{title}</h2><p className="mt-1 text-xs leading-5 text-muted-foreground">{description}</p></div></div>
           })}

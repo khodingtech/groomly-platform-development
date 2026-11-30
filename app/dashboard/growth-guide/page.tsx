@@ -1,11 +1,5 @@
-import type { Metadata } from 'next'
-import { GrowthGuide } from '@/components/groomly/growth-guide'
+import { redirect } from 'next/navigation'
 
-export const metadata: Metadata = {
-  title: 'Growth Guide',
-  description: 'Practical hair and beard care guides inside Groomly.',
-}
-
-export default function GrowthGuidePage() {
-  return <GrowthGuide />
+export default function LegacyGrowthGuidePage() {
+  redirect('/dashboard/apps/care')
 }

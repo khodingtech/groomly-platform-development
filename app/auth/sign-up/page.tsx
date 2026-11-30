@@ -1,5 +1,5 @@
-import { AuthPage } from '@/components/groomly/auth-page'
+import { redirect } from 'next/navigation'
 
-export default function SignUpPage() {
-  return <AuthPage mode="sign-up" />
+export default function LegacySignUpPage() {
+  redirect('/dashboard/account')
 }

@@ -6,7 +6,12 @@ test('landing and progress are available without an account', async ({ page }) =
   await expect(openGroomly).toBeVisible()
   await openGroomly.click()
   await expect(page).toHaveURL(/\/dashboard\/?$/)
-  await expect(page.getByText(/no account\. no cloud sync/i)).toBeVisible()
+  await expect(page.getByText(/your profile and scans are stored in this browser/i)).toBeVisible()
+  await expect(page.getByRole('link', { name: /Groomly Intelligence/i })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Groomly Studio/i })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Groomly Care/i })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Groomly Market/i })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Groomly Connect/i })).toBeVisible()
   await page.getByRole('link', { name: /progress/i }).first().click()
   await expect(page).toHaveURL(/\/dashboard\/progress\/?$/)
   await expect(page.getByText(/your journal begins/i)).toBeVisible()
@@ -14,11 +19,11 @@ test('landing and progress are available without an account', async ({ page }) =
 
 test('grooming focus persists in local browser storage', async ({ page }) => {
   await page.goto('/dashboard')
-  const focus = page.getByLabel('What would you like to track?')
+  const focus = page.getByLabel('Scan focus')
   await expect(focus).toHaveValue('general')
   await focus.selectOption('beard')
   await page.reload()
-  await expect(page.getByLabel('What would you like to track?')).toHaveValue('beard')
+  await expect(page.getByLabel('Scan focus')).toHaveValue('beard')
 })
 
 test('camera preview can be opened and released on-device', async ({ page, context }) => {
